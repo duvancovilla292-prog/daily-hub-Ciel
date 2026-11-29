@@ -37,16 +37,19 @@ let A, F, auth, db, user = null, unsub = null, timer = null, status = 'loading',
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* nada */ } };
 const lsDel = k => { try { localStorage.removeItem(k); } catch (e) { /* nada */ } };
-const emptyRec = uid => ({ uid: uid || '', pending: {}, known: {}, confirmed: false, mergeLocal: false });
+const emptyRec = uid => ({ uid: uid || '', pending: {}, known: {}, confirmed: false, mergeLocal: false, parked: false });
 function loadRec() {
   try {
     const r = JSON.parse(lsGet(REC_KEY) || 'null');
-    if (r && typeof r.uid === 'string') return { uid: r.uid, pending: r.pending || {}, known: r.known || {}, confirmed: !!r.confirmed, mergeLocal: !!r.mergeLocal };
+    if (r && typeof r.uid === 'string') return { uid: r.uid, pending: r.pending || {}, known: r.known || {}, confirmed: !!r.confirmed, mergeLocal: !!r.mergeLocal, parked: !!r.parked };
   } catch (e) { /* registro dañado */ }
   return emptyRec();
 }
 let rec = loadRec();
 const saveRec = () => lsSet(REC_KEY, JSON.stringify(rec));
+// Los datos del navegador estaban dañados (se empezó vacío): se olvida lo "ya bajado" para traer todo de nuevo
+// desde la nube, y no se sube nada pendiente (esos elementos ya no están aquí y se borrarían en la nube).
+if (Store.loadFailed && rec.uid) { rec.known = {}; rec.pending = {}; rec.confirmed = false; saveRec(); }
 const pendingN = () => Object.keys(rec.pending).length;
 const hasData = s => s.tasks.length || s.birthdays.length || s.schedules.length || Object.keys(s.notes).length || s.scratchpad.trim() || s.birthdayCategories.length;
 
@@ -95,10 +98,12 @@ function track() {
 }
 hooks.onCommit = () => {
   if (!rec.uid) { last = elementsJson(state); return; }      // invitado: no se sincroniza
-  track();
+  track();                                                   // con sesión, o con datos "guardados en este navegador" de una cuenta
   if (user && user.uid === rec.uid) { setStatus('syncing'); clearTimeout(timer); timer = setTimeout(flush, 800); }
-  else setStatus(user ? status : 'offline');
+  else setStatus(user ? status : (rec.parked ? 'off' : 'offline'));
 };
+// Cambios que llegaron de otra pestaña: ya están en el estado; no son "cambios nuevos" de esta pestaña
+hooks.onExternal = () => { last = elementsJson(state); const r = loadRec(); if (r.uid === rec.uid) { rec = r; } };
 
 function setStatus(s) {
   status = (s === 'syncing' || s === 'ok') && !navigator.onLine && pendingN() ? 'offline' : s;
@@ -216,12 +221,14 @@ async function onUser(u) {
   setStatus('loading');
   const who = esc(ui.adminEmail || 'tu cuenta');
 
-  if (rec.uid && rec.uid !== u.uid) {
+  if (rec.uid === u.uid && rec.parked) {
+    rec.parked = false;                                       // vuelve la misma cuenta: sus cambios pendientes se suben normal
+  } else if (rec.uid && rec.uid !== u.uid) {
     // El navegador tiene datos de OTRA cuenta: no se mezclan
     if (hasData(state) && (pendingN() || !rec.confirmed)) {
       const v = await modal({
         title: 'Datos de otra cuenta',
-        body: `Este navegador tiene datos de otra cuenta que no se alcanzaron a confirmar en la nube. Al entrar con ${who} se quitarán de este navegador. ¿Quieres descargar un respaldo antes?`,
+        body: `Este navegador tiene datos de <b>otra cuenta</b> que no se alcanzaron a subir a su nube. No se agregarán a ${who}: se quitarán de este navegador (siguen esperando en la otra cuenta solo si vuelves a entrar con ella antes). ¿Quieres descargar un respaldo antes?`,
         actions: [{ label: 'No, continuar', value: false }, { label: 'Descargar respaldo', value: true, cls: 'btn-primary' }]
       });
       if (v) downloadBackup();
@@ -307,14 +314,16 @@ async function signOut() {
       : 'Todavía no se pudo confirmar que tus datos estén guardados en la nube (revisa tu conexión o las reglas de Firestore).';
     const v = await modal({
       title: 'Datos sin confirmar en la nube',
-      body: `${why}<br><br>Para no perderlos, déjalos en este navegador: al volver a entrar se te preguntará si quieres agregarlos a tu cuenta.`,
+      body: `${why}<br><br>Para no perderlos, déjalos en este navegador: cuando vuelvas a entrar <b>con esta misma cuenta</b> se subirán solos, sin duplicar nada.`,
       actions: [{ label: 'Cancelar', value: false }, { label: 'Quitarlos igual', value: 'drop', cls: 'btn-danger' }, { label: 'Dejarlos en este navegador', value: 'keep', cls: 'btn-primary' }]
     });
     if (!v) return;
     keep = v === 'keep';
   }
   if (unsub) { unsub(); unsub = null; }
-  rec = emptyRec(); saveRec();
+  if (keep) rec.parked = true;                                // se recuerda de qué cuenta son y qué falta subir
+  else rec = emptyRec();
+  saveRec();
   await A.signOut(auth);
   if (!keep) resetLocal();
   toast(keep ? 'Sesión cerrada. Los datos quedaron en este navegador.' : 'Sesión cerrada. Tus datos siguen en tu cuenta; este navegador quedó vacío.');

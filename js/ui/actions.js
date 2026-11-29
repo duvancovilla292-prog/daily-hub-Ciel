@@ -34,6 +34,24 @@ function openNoteSheet(after) {
     onClose: () => { renderNotes(); if (after) setTimeout(after, 0); }
   });
 }
+/** Texto (Markdown) → ítems de lista: entiende "- ", "* ", "1. " y casillas "[ ]" / "[x]". */
+function textToItems(content) {
+  return String(content || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    let t = l.replace(/^([-*+]|\d+[.)])\s+/, ''), done = false;
+    const m = t.match(/^\[( |x|X)\]\s*/);
+    if (m) { done = m[1] !== ' '; t = t.slice(m[0].length); }
+    return { id: uid(), text: t.slice(0, 200), done };
+  }).filter(i => i.text);
+}
+/** Ítems de lista → texto Markdown (las hechas quedan como "- [x] …"). */
+const itemsToText = items => items.filter(i => i.text.trim()).map(i => `- ${i.done ? '[x] ' : ''}${i.text.trim()}`).join('\n');
+/** Aviso para la ventana de borrar: qué pasa con las tareas y notas vinculadas. */
+function linkedNote({ tasks, notes }) {
+  if (!tasks.length && !notes.length) return '';
+  const reps = tasks.filter(t => t.mode === 'repeat').length;
+  return `<br><br>Tiene vinculadas ${[tasks.length && plural(tasks.length, 'tarea', 'tareas'), notes.length && plural(notes.length, 'nota', 'notas')].filter(Boolean).join(' y ')}: se conservan, sin el vínculo.` +
+    (reps ? ` ${reps === 1 ? 'La que se repetía pasa' : 'Las que se repetían pasan'} a ser de un solo día: hecha si la marcaste algún día; si no, para hoy.` : '');
+}
 const findNote = id => Object.entries(state.notes).flatMap(([k, arr]) => arr.map(n => [k, n])).find(([, n]) => n.id === id) || null;
 
 /** Si la nota que se está editando tiene cambios sin guardar, pregunta antes de perderlos. */
@@ -211,14 +229,30 @@ const actions = {
     if (!el.dataset.id) { openNoteSheet(); return; }                 // "+ Nueva nota" desde Hoy o el calendario
     if (matchMedia('(max-width: 1000px)').matches) openNoteReader();   // en celular la nota se abre en una ventana (no queda escondida debajo de la lista)
   },
-  'note-type': el => {
+  'note-type': async el => {
     const e = ui.editor, v = el.dataset.v;
     if (e.type === v) return;
-    if (v === 'list' && !e.items.length) {
-      const lines = e.content.split('\n').map(s => s.trim()).filter(Boolean);
-      e.items = lines.length ? lines.map(t => ({ id: uid(), text: t, done: false })) : [{ id: uid(), text: '', done: false }];
+    const fromText = textToItems(e.content), asText = itemsToText(e.items);
+    if (v === 'list') {
+      // Si la lista que ya había no coincide con el texto actual, se pregunta cuál usar (nada se pierde sin avisar)
+      const same = e.items.filter(i => i.text.trim()).map(i => i.text.trim()).join('\n') === fromText.map(i => i.text).join('\n');
+      let useText = !e.items.some(i => i.text.trim());
+      if (!useText && !same && e.content.trim()) {
+        const c = await modal({ title: 'Pasar a lista', body: 'El texto cambió desde la última vez que la nota fue lista. ¿Qué quieres usar?', actions: [{ label: 'La lista anterior', value: 'old' }, { label: 'Convertir el texto actual', value: 'text', cls: 'btn-primary' }] });
+        if (!c) return;
+        useText = c === 'text';
+      }
+      if (useText) e.items = fromText.length ? fromText : [{ id: uid(), text: '', done: false }];
+    } else {
+      const same = e.content.trim() === asText || !e.items.some(i => i.text.trim());
+      let useList = !e.content.trim();
+      if (!useList && !same) {
+        const c = await modal({ title: 'Pasar a texto', body: 'La lista tiene cambios que no están en el texto anterior. ¿Qué quieres usar?', actions: [{ label: 'El texto anterior', value: 'old' }, { label: 'Convertir la lista', value: 'list', cls: 'btn-primary' }] });
+        if (!c) return;
+        useList = c === 'list';
+      }
+      if (useList) e.content = asText;
     }
-    if (v === 'text' && !e.content.trim() && e.items.length) e.content = e.items.map(i => i.text).filter(Boolean).join('\n');
     e.type = v; markDirty(); renderEditor();
   },
   'li-add': () => { ui.editor.items.push({ id: uid(), text: '', done: false }); markDirty(); renderListEditor(); const r = $$('.li-text'); r[r.length - 1]?.focus(); },
@@ -370,7 +404,7 @@ const actions = {
   },
   'del-sched': async el => {
     const s = state.schedules.find(x => x.id === el.dataset.id); if (!s) return;
-    const ok = await modal({ title: 'Eliminar horario', body: `Se eliminará “${esc(s.name)}” con sus ${plural(s.items.length, 'actividad', 'actividades')}. Las tareas y notas vinculadas se conservan, sin vínculo.`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
+    const ok = await modal({ title: 'Eliminar horario', body: `Se eliminará “${esc(s.name)}” con sus ${plural(s.items.length, 'actividad', 'actividades')}.${linkedNote(linkedTo(s.id))}`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
     if (!ok) return;
     const snap = snapshot();
     cleanLinks(s.id);
@@ -406,7 +440,7 @@ const actions = {
   'del-item': async el => {
     const s = state.schedules.find(x => x.id === el.dataset.sid); if (!s) return;
     const it = s.items.find(i => i.id === el.dataset.iid); if (!it) return;
-    const ok = await modal({ title: 'Eliminar actividad', body: `Se quitará “${esc(it.title)}” de todas las fechas del horario.`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
+    const ok = await modal({ title: 'Eliminar actividad', body: `Se quitará “${esc(it.title)}” de todas las fechas del horario.${linkedNote(linkedTo(s.id, it.id))}`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
     if (!ok) return;
     const snap = snapshot();
     cleanLinks(s.id, it.id);
@@ -454,7 +488,7 @@ const actions = {
     } catch (e) {
       return toast('No se pudieron leer los datos de prueba. Si abriste el archivo directo desde la carpeta, usa “Cargar respaldo” y elige data/datos-prueba.json', 'error');
     }
-    importData(raw, 'Cargar datos de prueba');
+    importData(raw, 'Cargar datos de prueba', { replace: false });
   },
   'import': () => { if (!ui.admin) return toast('Inicia sesión con Google para cargar un respaldo', 'error'); $('#importFile').click(); },
   'wipe': async () => {

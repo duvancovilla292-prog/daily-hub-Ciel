@@ -102,9 +102,25 @@ function linkTagList(sid, iid, key) {
   return notes.map(n => `<button class="lk n" data-action="open-note" data-key="${esc(key)}" data-id="${esc(n.id)}" title="Nota vinculada">📝 ${esc(noteLabel(n))}</button>`).concat(
     tasks.map(t => { const d = doneOn(t, key); return `<span class="lk t ${d ? 'done' : ''}" title="Tarea vinculada">${d ? '✓' : t.mode === 'repeat' ? '🔁' : '○'} ${esc(t.title)}</span>`; }));
 }
+/** Cuántas tareas y notas dependen de una actividad (o de todo el horario si no hay iid). */
+function linkedTo(sid, iid) {
+  const m = l => l && l.sid === sid && (!iid || l.iid === iid);
+  return { tasks: state.tasks.filter(t => m(t.link)), notes: Object.values(state.notes).flat().filter(n => m(n.link)) };
+}
 function cleanLinks(sid, iid) {
   const m = l => l && l.sid === sid && (!iid || l.iid === iid);
-  state.tasks.forEach(t => { if (m(t.link)) { t.link = null; if (t.mode === 'repeat') { t.mode = 'once'; t.due = ''; t.doneDates = []; } } });   // sin actividad ya no puede repetirse
+  state.tasks.forEach(t => {
+    if (!m(t.link)) return;
+    if (t.mode === 'repeat') {
+      // Sin actividad ya no puede repetirse: pasa a ser de un solo día SIN perder lo hecho ni quedar atrasada de golpe.
+      // Si se hizo algún día → queda hecha (en el último día que se hizo). Si no, y aún seguía vigente → queda para hoy.
+      const end = repeatEnd(t), today = D.todayKey();
+      if (t.doneDates.length) { t.date = t.doneDates[t.doneDates.length - 1]; t.completed = true; t.doneAt = t.doneAt || new Date().toISOString(); }
+      else { t.date = end && end < today ? end : (t.date > today ? t.date : today); t.completed = false; }
+      t.mode = 'once'; t.due = ''; t.doneDates = [];
+    }
+    t.link = null;
+  });
   Object.values(state.notes).forEach(arr => arr.forEach(n => { if (m(n.link)) n.link = null; }));
 }
 

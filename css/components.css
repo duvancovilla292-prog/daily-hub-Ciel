@@ -53,6 +53,8 @@ html:has(#sheetRoot .overlay), html:has(#modalRoot .overlay), html:has(#adminPan
 }
 /* Las confirmaciones siempre por encima de la ventana de formulario; los avisos encima de todo */
 #modalRoot .overlay { z-index: 60; }
+.confirm-layer { z-index: 66; }                          /* "¿Descartar cambios?" encima de la ventana de editar */
+html:has(.confirm-layer) { overflow: hidden; }
 #toasts { z-index: 70; }
 
 /* Campos en dos o tres columnas: nunca más anchos que su columna (la hora y la fecha se salían en celular) */

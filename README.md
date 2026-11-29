@@ -114,7 +114,8 @@ Al borrar una persona, fecha o nota, se quita de los vínculos que la tenían. A
 El botón **Admin** abre una ventana emergente que se desbloquea al **iniciar sesión con Google** (no hay contraseña). Cada cuenta administra solo sus propios datos: lo garantizan las reglas de Firestore, no el código del navegador. Con sesión:
 - **Panel con pestañas** — *Resumen*, *Tareas* (estados, por vencer, completadas los últimos 7 días, por prioridad, por tipo, etiquetas más usadas, vínculos), *Notas* (fijadas, palabras, ítems de listas, notas por mes, vínculos), *Fechas* (próximas, con recordatorio, por mes del año, por categoría, generaciones y signos), *Horarios* (horas programadas por día y por horario esta semana, choques, festivos, días saltados) y *Nube* (estado, cambios por subir, tamaño). Gráficas de barras de un solo color con su valor escrito; los colores de categoría usan una paleta validada para daltonismo y contraste en tema claro y oscuro.
 - **Descargar respaldo** (`backup_YYYY-MM-DD.json`).
-- **Cargar datos de prueba** y **Cargar respaldo:** comparan con lo que ya existe y solo agregan lo nuevo, sin duplicar.
+- **Cargar datos de prueba** y **Cargar respaldo:** comparan con lo que ya existe (primero por identificador, luego por contenido) y **Agregar lo nuevo** suma solo lo que falta, sin duplicar ni cambiar lo que ya tienes.
+- **Reemplazar todo** (solo en Cargar respaldo): tus datos pasan a ser exactamente los del archivo, también en la nube. Antes descarga una copia de lo que tenías.
 - **Vaciar todo** (pide escribir VACIAR para confirmar). Conserva las categorías de cumpleaños.
 - **Categorías de cumpleaños:** crear, renombrar y eliminar.
 

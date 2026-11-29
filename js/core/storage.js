@@ -47,7 +47,8 @@ const Store = {
       return Store.normalize(JSON.parse(raw), false, { keepLinks: true });
     } catch (e) {
       console.warn('No se pudo leer localStorage, se usa estado vacío.', e);
-      Store.available = false;
+      Store.loadFailed = true;                                // la nube lo vuelve a bajar todo (ver cloud.js)
+      try { localStorage.setItem(KEY + '_danado', localStorage.getItem(KEY) || ''); } catch (e2) { /* sin espacio */ }
       return defaultState();
     }
   },
@@ -80,7 +81,7 @@ const Store = {
     const used = new Set();                                    // ids inválidos o repetidos se reemplazan
     const cid = v => { const s = v === undefined || v === null ? '' : String(v); const id = ID_RE.test(s) && !used.has(s) ? s : uid(); used.add(id); return id; };
 
-    (raw.tasks || []).forEach((t, i) => {
+    (Array.isArray(raw.tasks) ? raw.tasks : []).forEach((t, i) => {
       if (!t || typeof t.title !== 'string' || !t.title.trim()) return bad(`la tarea #${i + 1} no tiene título`);
       if (!D.isValidKey(t.date)) return bad(`la tarea #${i + 1} tiene una fecha inválida`);
       let mode = t.mode === 'span' || t.mode === 'repeat' ? t.mode : 'once';
@@ -105,7 +106,7 @@ const Store = {
       if (!title && !content.trim() && !items.length) return null;
       return { id: cid(n.id), title, type: n.type === 'list' ? 'list' : 'text', content, items, link: normLink(n.link), updatedAt: typeof n.updatedAt === 'string' ? n.updatedAt : nowIso, pinned: !!n.pinned, persons: idList(n.persons, n.person) };
     };
-    Object.entries(raw.notes || {}).forEach(([k, v]) => {
+    Object.entries(raw.notes && typeof raw.notes === 'object' && !Array.isArray(raw.notes) ? raw.notes : {}).forEach(([k, v]) => {
       if (!D.isValidKey(k)) return bad(`hay una nota con fecha inválida ("${k}")`);
       (Array.isArray(v) ? v : [v]).forEach(n => { const note = readNote(n, k); if (note) (out.notes[k] = out.notes[k] || []).push(note); });
     });
@@ -123,7 +124,7 @@ const Store = {
     }
     const catIds = new Set(out.birthdayCategories.map(c => c.id));
 
-    (raw.birthdays || []).forEach((b, i) => {
+    (Array.isArray(raw.birthdays) ? raw.birthdays : []).forEach((b, i) => {
       if (!b || typeof b.name !== 'string' || !b.name.trim()) return bad(`el cumpleaños #${i + 1} no tiene nombre`);
       const m = Number(b.month), d = Number(b.day);
       if (!Number.isInteger(m) || m < 1 || m > 12) return bad(`el cumpleaños #${i + 1} tiene un mes inválido`);
@@ -144,7 +145,7 @@ const Store = {
         persons: kind === 'event' ? idList(b.persons) : [] });          // otras fechas: personas vinculadas (ej. aniversario ↔ la pareja)
     });
 
-    (raw.schedules || []).forEach((s, i) => {
+    (Array.isArray(raw.schedules) ? raw.schedules : []).forEach((s, i) => {
       if (!s || typeof s.name !== 'string' || !s.name.trim()) return bad(`el horario #${i + 1} no tiene nombre`);
       if (!SCHED_TYPES[s.type]) return bad(`el horario "${s.name}" tiene un tipo inválido`);
       const items = [];
@@ -273,7 +274,7 @@ const Store = {
     const bSig = b => [norm(b.name), b.month, b.day].join('|');
     const bMap = {};                                            // idViejo -> id de la persona en el resultado
     inc.birthdays.forEach(b => {
-      const ex = out.birthdays.find(x => bSig(x) === bSig(b));
+      const ex = out.birthdays.find(x => x.id === b.id) || out.birthdays.find(x => bSig(x) === bSig(b));
       if (ex) { rep.birthdays.skip++; bMap[b.id] = ex.id; return; }
       const nb = { ...b, id: freeId(b.id), category: b.category ? catMap[b.category] || null : null };
       out.birthdays.push(nb); bMap[b.id] = nb.id; rep.birthdays.add++;
@@ -284,25 +285,28 @@ const Store = {
     /* 3) Notas (por fecha) */
     const nMap = {};                                            // idViejo -> id de la nota en el resultado
     const nSig = n => JSON.stringify([n.title.trim(), n.type, n.content.trim(), n.items.map(i => i.text)]);
+    const curNotes = Object.values(out.notes).flat();
     Object.entries(inc.notes).forEach(([k, arr]) => {
       const list = out.notes[k] = out.notes[k] || [];
-      const have = new Set(list.map(nSig));
+      const have = new Set(list.map(nSig));                    // solo lo que YA había (no lo que trae el mismo archivo)
       arr.forEach(n => {
+        const same = curNotes.find(x => x.id === n.id);
+        if (same) { rep.notes.skip++; nMap[n.id] = same.id; return; }
         if (have.has(nSig(n))) { rep.notes.skip++; nMap[n.id] = list.find(x => nSig(x) === nSig(n)).id; return; }
         const nn = { ...clone(n), id: freeId(n.id), link: relink(n.link), persons: relinkP(n.persons) };
         nn.items.forEach(i => { i.person = relinkP(i.person ? [i.person] : [])[0] || ''; });
-        list.push(nn); nMap[n.id] = nn.id; have.add(nSig(n)); rep.notes.add++;
+        list.push(nn); nMap[n.id] = nn.id; rep.notes.add++;
       });
       if (!list.length) delete out.notes[k];
     });
 
     /* 4) Tareas */
-    const tSig = t => norm(t.title) + '|' + t.date;
-    const haveT = new Set(out.tasks.map(tSig));
+    const tSig = t => [norm(t.title), t.date, t.time || '', t.mode || 'once'].join('|');
+    const haveT = new Set(out.tasks.map(tSig)), haveId = new Set(out.tasks.map(t => t.id));
     inc.tasks.forEach(t => {
-      if (haveT.has(tSig(t))) { rep.tasks.skip++; return; }
+      if (haveId.has(t.id) || haveT.has(tSig(t))) { rep.tasks.skip++; return; }
       (t.subtasks || []).forEach(x => { x.person = relinkP(x.person ? [x.person] : [])[0] || ''; });
-      out.tasks.push({ ...t, id: freeId(t.id), link: relink(t.link), persons: relinkP(t.persons), notes: (t.notes || []).map(id => nMap[id] || id).filter(id => Object.values(out.notes).flat().some(n => n.id === id)) }); haveT.add(tSig(t)); rep.tasks.add++;
+      out.tasks.push({ ...t, id: freeId(t.id), link: relink(t.link), persons: relinkP(t.persons), notes: (t.notes || []).map(id => nMap[id] || id).filter(id => Object.values(out.notes).flat().some(n => n.id === id)) }); rep.tasks.add++;
     });
 
     /* 5) Bloc rápido */

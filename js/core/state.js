@@ -42,23 +42,24 @@ const ui = {
 ui.editor = newEditor(ui.active);
 
 let commitSeq = 0;                                     // sube con cada cambio (para saber si aún se puede deshacer)
-const hooks = { onCommit: null };                      // la sincronización con la nube se engancha aquí
+const hooks = { onCommit: null, onExternal: null };     // la sincronización con la nube se engancha aquí
+let localSeq = 0;                                      // cambios hechos en ESTE dispositivo (para "Deshacer")
 
 function commit() {
-  commitSeq++;
+  commitSeq++; localSeq++;
   const ok = Store.save(state);
   if (hooks.onCommit) hooks.onCommit();
   if (!ok && !commit.warned) {
     commit.warned = true;
-    toast('No se puede usar el almacenamiento del navegador: los datos se perderán al cerrar. Un administrador puede usar Exportar para respaldarlos.', 'error');
+    toast('No se puede usar el almacenamiento del navegador: los datos se perderán al cerrar. Usa Admin → «Descargar respaldo» para guardarlos.', 'error');
   }
 }
 
 /** Reemplaza todos los datos (al deshacer o al llegar datos de la nube) y vuelve a dibujar. */
-function replaceState(next) {
+function replaceState(next, { save = true } = {}) {
   state = next;
   commitSeq++;
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ }
+  if (save) { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* sin almacenamiento */ } }
   const e = ui.editor;
   if (e.id && !e.dirty) {                                // la nota abierta se refresca (o se cierra si ya no existe)
     const f = Object.entries(state.notes).flatMap(([k, a]) => a.map(n => [k, n])).find(([, n]) => n.id === e.id);
@@ -67,3 +68,13 @@ function replaceState(next) {
   }
   applyTheme(); applyFont(); render();
 }
+
+/* Otra pestaña de Daily Hub guardó cambios: se toman aquí para que esta no los pise al guardar después */
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  let next;
+  try { next = Store.normalize(JSON.parse(e.newValue), false, { keepLinks: true }); } catch (err) { return; }
+  next.settings = { ...next.settings, theme: state.settings.theme };
+  replaceState(next, { save: false });
+  if (hooks.onExternal) hooks.onExternal();
+});

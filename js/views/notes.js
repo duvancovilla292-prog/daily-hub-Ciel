@@ -10,7 +10,11 @@ function renderNotes() {
   $('#scratchEditor').hidden = day;
   $('#noteScope').value = ui.noteScope;
   if (day) renderEditor();
-  else { $('#scratchArea').value = state.scratchpad; updateScratchCount(); }
+  else {
+    const ta = $('#scratchArea');                                        // si se está escribiendo (o falta guardar), no se pisa
+    if (pendingScratch === null && document.activeElement !== ta) ta.value = state.scratchpad;
+    updateScratchCount();
+  }
   updateStatus();
   renderNotesList();
 }

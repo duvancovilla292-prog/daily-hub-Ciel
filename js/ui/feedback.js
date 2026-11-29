@@ -40,6 +40,7 @@ function fillPicker(el, selected) { el.innerHTML = pickerInner(el.dataset.picker
 const pickerValues = el => (el.querySelector('input[type=hidden]').value || '').split(',').filter(Boolean);
 /** Cambió un selector: si es del editor de notas, actualiza el editor. */
 function pickerChanged(el) {
+  const fm = el.closest('#fm'); if (fm) fm.dataset.dirty = '1';
   if (el.closest('#noteForm')) { ui.editor[el.dataset.name] = pickerValues(el); markDirty(); }
   if (sheet && el.closest('#sheetRoot')) sheet.dirty = true;
 }
@@ -217,7 +218,7 @@ function openSheet({ title, node, html, wide, isDirty, onCancel, onClose, focus 
   else body.innerHTML = html;
   sheet = { node, home, dirty: false, isDirty, onCancel, onClose };
   $('.overlay', root).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) requestCloseSheet(); });
-  if (focus && !isTouch()) setTimeout(() => body.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not(.combo-input), textarea')?.focus(), 30);
+  if (focus && !isTouch()) setTimeout(() => { if (!body.contains(document.activeElement)) body.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not(.combo-input), textarea')?.focus(); }, 30);   // no quita el cursor si ya se tocó otro campo
   return body;
 }
 const sheetOpen = () => !!sheet;
@@ -256,15 +257,41 @@ function toastAction(msg, label, fn, ms = 7000) {
 /** Toma una foto de los datos antes de borrar algo y, después de borrarlo, ofrece "Deshacer". */
 const snapshot = () => ({ data: clone(state), seq: commitSeq });
 function offerUndo(snap, msg) {
-  const seq = commitSeq;                                  // número de cambio justo después de borrar
+  const seq = commitSeq, mine = localSeq;                // cambios justo después de borrar (todos / solo de este dispositivo)
   toastAction(msg, 'Deshacer', () => {
-    if (commitSeq !== seq) return toast('Ya hiciste otros cambios después: no se puede deshacer', 'error');
+    if (localSeq !== mine) return toast('Ya hiciste otros cambios después: no se puede deshacer', 'error');
     flushScratch();
     ui.editor = newEditor(ui.active);
-    replaceState(snap.data);
+    // Sin cambios de nadie: se vuelve exactamente a como estaba. Si llegaron cambios de otro dispositivo,
+    // se devuelve solo lo que se borró (con sus vínculos) y se respeta lo que llegó.
+    replaceState(commitSeq === seq ? snap.data : restoreMissing(snap.data, state));
     commit();
     toast('Restaurado', 'ok');
   });
+}
+/** Devuelve a `cur` lo que existía en `old` y ya no está (por id), y los vínculos que apuntaban a eso. */
+function restoreMissing(old, cur) {
+  const out = clone(cur), back = new Set();
+  const addMissing = (list, from) => { const have = new Set(list.map(x => x.id)); from.forEach(x => { if (!have.has(x.id)) { list.push(clone(x)); back.add(x.id); } }); };
+  addMissing(out.tasks, old.tasks);
+  addMissing(out.birthdays, old.birthdays);
+  addMissing(out.birthdayCategories, old.birthdayCategories);
+  addMissing(out.schedules, old.schedules);
+  out.schedules.forEach(s => { const o = old.schedules.find(x => x.id === s.id); if (o) { const have = new Set(s.items.map(i => i.id)); o.items.forEach(i => { if (!have.has(i.id)) { s.items.push(clone(i)); back.add(i.id); } }); } });
+  const noteIds = new Set(Object.values(out.notes).flat().map(n => n.id));
+  Object.entries(old.notes).forEach(([k, arr]) => arr.forEach(n => { if (!noteIds.has(n.id)) { (out.notes[k] = out.notes[k] || []).push(clone(n)); back.add(n.id); } }));
+  // Vínculos hacia lo devuelto (personas, notas, actividad del horario, categoría)
+  const relink = (x, o) => {
+    if (!o) return;
+    ['persons', 'notes'].forEach(f => { (o[f] || []).forEach(id => { if (back.has(id) && !(x[f] || []).includes(id)) x[f] = [...(x[f] || []), id]; }); });
+    if (o.link && !x.link && (back.has(o.link.sid) || back.has(o.link.iid))) { x.link = clone(o.link); if (o.mode === 'repeat') { x.mode = 'repeat'; x.due = o.due; x.doneDates = o.doneDates.slice(); x.date = o.date; x.completed = o.completed; } }
+    if (o.category && !x.category && back.has(o.category)) x.category = o.category;
+  };
+  out.tasks.forEach(t => relink(t, old.tasks.find(o => o.id === t.id)));
+  out.birthdays.forEach(bd => relink(bd, old.birthdays.find(o => o.id === bd.id)));
+  const oldNotes = Object.values(old.notes).flat();
+  Object.values(out.notes).flat().forEach(n => relink(n, oldNotes.find(o => o.id === n.id)));
+  return out;
 }
 
 function modal({ title, body, actions }) {
@@ -284,6 +311,22 @@ function modal({ title, body, actions }) {
   });
 }
 
+/** Confirmación "¿descartar cambios?" encima de una ventana de editar (no la reemplaza). */
+function askDiscard() {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'overlay confirm-layer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
+    el.innerHTML = `<div class="modal"><h3>Descartar cambios</h3><p>Cambiaste algo que no se ha guardado. ¿Quieres descartarlo?</p>
+      <div class="modal-actions"><button class="btn btn-ghost" data-v="0">Seguir editando</button><button class="btn btn-danger" data-v="1">Descartar</button></div></div>`;
+    const done = v => { el.remove(); document.removeEventListener('keydown', key, true); res(v); };
+    const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
+    el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) done(b.dataset.v === '1'); else if (e.target === el) done(false); });
+    document.addEventListener('keydown', key, true);
+    document.body.appendChild(el);
+    el.querySelector('[data-v="0"]').focus();
+  });
+}
+
 /** Modal con formulario. check(form) devuelve true para aceptar o un texto de error. Resuelve el <form> o null. */
 function formModal({ title, desc, fields, submit, check }) {
   return new Promise(resolve => {
@@ -294,16 +337,25 @@ function formModal({ title, desc, fields, submit, check }) {
         <div class="modal-actions"><button type="button" class="btn btn-ghost" data-c>Cancelar</button><button class="btn btn-primary">${esc(submit)}</button></div>
       </form></div>`;
     const f = $('#fm', root), err = $('#fmErr', root);
+    let dirty = false, asking = false;
     const close = v => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); resolve(v); };
-    const onKey = e => { if (e.key === 'Escape') close(null); };
+    // Cancelar, Esc o tocar fuera: si se cambió algo, se pregunta antes de perderlo (como al crear)
+    const cancel = async () => {
+      if (asking) return;
+      if (dirty || f.dataset.dirty) { asking = true; const ok = await askDiscard(); asking = false; if (!ok) return; }
+      close(null);
+    };
+    const onKey = e => { if (e.key === 'Escape' && !asking && !e.defaultPrevented) cancel(); };
     document.addEventListener('keydown', onKey);
+    f.addEventListener('input', () => { dirty = true; });
+    f.addEventListener('change', () => { dirty = true; });
     f.addEventListener('submit', e => {
       e.preventDefault();
       const r = check(f);
-      if (r === true) close(f); else { err.hidden = false; err.textContent = r; }
+      if (r === true) close(f); else { err.hidden = false; err.textContent = r; err.scrollIntoView({ block: 'nearest' }); }
     });
-    $('[data-c]', root).addEventListener('click', () => close(null));
-    $('.overlay', root).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) close(null); });
+    $('[data-c]', root).addEventListener('click', cancel);
+    $('.overlay', root).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) cancel(); });
     if (!isTouch()) { const first = f.querySelector('input:not([type=checkbox]):not([type=radio]):not(.combo-input),textarea'); if (first) first.focus(); }
   });
 }

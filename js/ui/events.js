@@ -94,7 +94,7 @@ $('#importFile').addEventListener('change', async e => {
 });
 
 /** Compara los datos recibidos con los actuales y, si el admin confirma, agrega solo lo nuevo. */
-async function importData(raw, title) {
+async function importData(raw, title, { replace = true } = {}) {   // replace=false: solo agregar (datos de prueba)
   let incoming;
   try {
     incoming = Store.validate(raw);
@@ -102,25 +102,40 @@ async function importData(raw, title) {
     toast('Archivo inválido: ' + (err.message || 'no se pudo leer'), 'error');
     return;
   }
-  const { state: merged, report } = Store.merge(state, incoming);
+  const { report } = Store.merge(state, incoming);
   const rows = [['Tareas', 'tasks'], ['Notas', 'notes'], ['Fechas importantes', 'birthdays'], ['Categorías de fechas', 'cats'], ['Horarios', 'schedules'], ['Actividades de horarios', 'items']];
   const added = rows.reduce((a, [, k]) => a + report[k].add, 0) + (report.scratch ? 1 : 0);
-  if (!added) { toast('No hay nada nuevo: todo lo del archivo ya existe, no se duplicó nada', 'ok'); return; }
-  const ok = await modal({
+  if (!added && !replace) { toast('No hay nada nuevo: todo lo del archivo ya existe, no se duplicó nada', 'ok'); return; }
+  const v = await modal({
     title,
     body: 'Se comparó el archivo con tus datos actuales:<br><br>' +
       rows.map(([n, k]) => `<b>${n}:</b> ${report[k].add} nuevos · ${report[k].skip} ya existían`).join('<br>') +
       (report.scratch ? '<br><b>Bloc rápido:</b> se agregará el texto nuevo' : '') +
-      '<br><br>Solo se agrega lo nuevo: no se borra ni se duplica nada de lo que ya tienes.',
-    actions: [{ label: 'Cancelar', value: false }, { label: 'Agregar lo nuevo', value: true, cls: 'btn-primary' }]
+      '<br><br><b>Agregar lo nuevo</b>: no borra ni cambia nada de lo que ya tienes (lo que ya existía se queda como está).' +
+      (replace ? '<br><b>Reemplazar todo</b>: tus datos pasan a ser exactamente los del archivo (antes se descarga una copia de lo actual).' : ''),
+    actions: [{ label: 'Cancelar', value: false }, ...(replace ? [{ label: 'Reemplazar todo', value: 'replace', cls: 'btn-danger' }] : []), ...(added ? [{ label: 'Agregar lo nuevo', value: 'add', cls: 'btn-primary' }] : [])]
   });
-  if (!ok) return;
+  if (!v) return;
   flushScratch();
+  if (v === 'replace') {
+    const sure = await modal({ title: 'Reemplazar todo', body: 'Todo lo que tienes ahora se cambiará por el contenido del archivo (también en la nube, si iniciaste sesión). Primero se descargará una copia de tus datos actuales por si necesitas volver atrás.', actions: [{ label: 'Cancelar', value: false }, { label: 'Descargar copia y reemplazar', value: true, cls: 'btn-danger' }] });
+    if (!sure) return;
+    downloadBackup();
+    incoming.settings = state.settings;
+    state = incoming;
+    ui.editor = newEditor(ui.active); ui.anchors = {};
+    commit(); render();
+    toast('Datos reemplazados por los del archivo', 'ok');
+    return;
+  }
+  // Se vuelve a comparar AHORA (mientras la ventana estaba abierta pudo llegar un cambio de otro dispositivo)
+  const { state: merged, report: rep2 } = Store.merge(state, incoming);
+  const added2 = rows.reduce((a, [, k]) => a + rep2[k].add, 0) + (rep2.scratch ? 1 : 0);
   merged.settings = state.settings;
   state = merged;
   ui.editor = newEditor(ui.active); ui.anchors = {};
   commit(); render();
-  toast(`Se agregaron ${added} elementos nuevos`, 'ok');
+  toast(`Se agregaron ${added2} elementos nuevos`, 'ok');
 }
 
 /** Avisa si una actividad se cruza con otra del mismo horario (no lo impide). */
