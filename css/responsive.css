@@ -31,14 +31,54 @@
   .cal-cell .num { width: 22px; height: 22px; font-size: .72rem; }
   .row3, .row3b { grid-template-columns: 1fr 1fr; }
   .row3 label:last-child { grid-column: 1 / -1; }
-  #toasts { bottom: 84px; left: 12px; right: 12px; align-items: stretch; }
-  .toast { max-width: none; }
+  /* Avisos arriba: abajo tapaban los botones de Guardar y los campos cuando sale el teclado */
+  #toasts { top: calc(env(safe-area-inset-top, 0px) + 10px); bottom: auto; left: 12px; right: 12px; align-items: stretch; }
+  .toast { max-width: none; pointer-events: auto; cursor: pointer; }
+  .toast.out { transform: translateY(-12px); }
+
+  /* Cabecera compacta: nombre en una línea, sin la fecha (ya está en el selector) y el buscador tras la lupa */
+  .topbar { gap: 8px; }
+  .logo { width: 30px; height: 30px; }
+  .brand { gap: 8px; min-width: 0; }
+  .brand h1 { font-size: 1.15rem; white-space: nowrap; margin: 0; }
+  .brand p { display: none; }
+  .admin-btn > span { display: none; }
+  .admin-btn { padding: 0; width: 36px; height: 36px; justify-content: center; }
+  .actions .search-toggle { display: inline-grid; }
+  .search-toggle.on { color: var(--accent); border-color: var(--accent); }
+  body:not(.search-open) .topbar > .search { display: none; }
+  body[data-tab="birthdays"] .actions .search-toggle { display: none; }
+  .date-nav { gap: 4px; }
+  .date-nav .btn { padding: 7px 10px; }
+  .date-nav input[type="date"] { padding: 7px 6px; font-size: .85rem; }
+
+  /* Horarios: semanal como agenda por días; mensual con la lista de días debajo */
+  .wk-wrap { display: none; }
+  .sched-agenda { display: flex; flex-direction: column; gap: 6px; }
+  #schedFilterSeg { display: flex; max-width: 100%; }
+  #schedFilterSeg button { flex: 1 1 0; min-width: 0; padding: 6px 4px; font-size: .78rem; }
+  .period b { min-width: 0; flex: 1; }
   .hr { grid-template-columns: 84px minmax(0, 1fr); }
   .tl-line .hl { width: 84px; }
   .tl > .tl-acts { left: 92px; }
-  .period b { min-width: 0; flex: 1; }
   .pp-grid { grid-template-columns: 1fr; }
   .bday-bar select { flex: 1 1 0; }
+}
+/* Pantallas táctiles: todo lo que se toca mide al menos ~36–40 px (sin cambiar cómo se ve) */
+@media (pointer: coarse) {
+  label.check { position: relative; }
+  label.check::after { content: ""; position: absolute; inset: -9px; }      /* la casilla se ve igual, pero se toca más fácil */
+  .btn-xs { min-height: 34px; padding: 6px 11px; }
+  .icon-btn { min-width: 38px; min-height: 38px; }
+  .icon-btn.mini { min-width: 34px; min-height: 34px; }
+  .search .icon-btn { min-width: 32px; min-height: 32px; }
+  .chip { min-height: 36px; padding: 7px 14px; }
+  .seg button { min-height: 34px; }
+  .panel-mode button { padding: 7px 12px; }
+  summary { padding: 8px 0; }
+  .person-link { padding: 7px 4px; }
+  .link-btn { padding: 4px 0; }
+  .toast-btn { min-height: 36px; padding: 6px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

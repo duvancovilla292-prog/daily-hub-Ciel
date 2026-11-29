@@ -10,6 +10,7 @@ function renderHeader() {
   $('#datePicker').value = ui.active;
   $$('[data-action="date-rel"]').forEach(b => b.classList.toggle('on', D.add(ui.today, +b.dataset.offset) === ui.active));
   $('#searchClear').hidden = !ui.query;
+  if (ui.query) setSearchOpen(true);                // con algo buscado, el buscador queda a la vista
   $('#iconSun').hidden = state.settings.theme === 'light';
   $('#iconMoon').hidden = state.settings.theme !== 'light';
   const pending = pendingCount();
@@ -18,6 +19,13 @@ function renderHeader() {
   badge.textContent = pending > 99 ? '99+' : pending;
   $('#taskDate').value = $('#taskDate').value || ui.active;
   renderAdmin();
+}
+
+/** Celular: muestra u oculta la fila del buscador (en computador siempre se ve). */
+function setSearchOpen(open) {
+  document.body.classList.toggle('search-open', open);
+  $('#searchToggle').setAttribute('aria-expanded', open);
+  $('#searchToggle').classList.toggle('on', open);
 }
 
 /* Panel de administrador (ventana emergente): se abre con el botón Admin, bloqueado hasta iniciar sesión */

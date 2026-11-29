@@ -92,9 +92,19 @@ const actions = {
     if (matchMedia('(max-width: 1000px)').matches) $('#calDay').scrollIntoView({ behavior: 'smooth', block: 'start' });   // en celular el detalle queda debajo
   },
   'go-today-view': el => { setActiveSilent(el.dataset.key); goTab('today'); },
-  'clear-search': () => { $('#searchInput').value = ''; ui.query = ''; ui.queryRaw = ''; render(); },
+  'clear-search': () => { $('#searchInput').value = ''; ui.query = ''; ui.queryRaw = ''; render(); $('#searchInput').focus(); },
+  // Celular: el buscador va escondido detrás de la lupa para que la cabecera ocupe menos
+  'search-toggle': () => {
+    const open = !document.body.classList.contains('search-open');
+    if (!open && ui.query) { $('#searchInput').value = ''; ui.query = ''; ui.queryRaw = ''; render(); }
+    setSearchOpen(open);
+    if (open) $('#searchInput').focus();
+  },
   'cloud': () => window.Cloud ? window.Cloud.open() : toast('La sincronización no está disponible aquí. Abre la app desde su página web (no desde el archivo en la carpeta).', 'error'),
-  'theme': () => { state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark'; applyTheme(); commit(); render(); },
+  'theme': () => {
+    state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark'; applyTheme(); commit(); render();
+    if (state.settings.theme === 'light' && (state.settings.look || {}).style === 'oled') toast('Noche profunda solo se ve en modo oscuro: vuelve a 🌙 para verla', 'info');
+  },
 
   'cal-nav': el => { const d = new Date(ui.cal.y, ui.cal.m + +el.dataset.d, 1); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; renderCalendar(); },
   'cal-today': () => { const n = D.today(); ui.cal = { y: n.getFullYear(), m: n.getMonth() }; renderCalendar(); },
@@ -445,7 +455,7 @@ const actions = {
     state.settings.look = defaultLook(); applyTheme(); commit(); renderDash();
     toastAction('Apariencia restablecida', 'Deshacer', () => { state.settings.look = before; applyTheme(); commit(); renderDash(); });
   },
-  'admin-toggle': () => { ui.adminOpen = !ui.adminOpen; renderAdmin(); },
+  'admin-toggle': () => { ui.adminOpen = !ui.adminOpen; renderAdmin(); if (ui.adminOpen) { const m = $('#adminPanel .admin-modal'); m.tabIndex = -1; m.focus({ preventScroll: true }); } },
   'cloud-signin': () => window.Cloud ? window.Cloud.signIn() : toast('La sesión con Google no está disponible aquí. Abre la app desde su página web.', 'error'),
   'admin-close': () => { ui.adminOpen = false; renderAdmin(); $('#adminBtn').focus(); },
   'set-font': el => {

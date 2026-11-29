@@ -169,6 +169,13 @@ function weeklyView(s, key) {
   h += `<div class="wk-col" style="height:${H}px">${slots('wk-t')}</div>`;
   h += days.map(k => `<div class="wk-col wk-day ${inRange(s, k) ? '' : 'off'}" style="height:${H}px">${slots('wk-c')}<div class="tl-acts">${timelineBlocks(s, s.items.filter(it => occurs(s, it, k)), a * 60, (b + 1) * 60, k)}</div></div>`).join('');
   h += '</div></div>';
+  // Celular: la tabla de 7 columnas no cabe; se muestra como agenda, un día debajo de otro
+  h += `<div class="sched-agenda wk-agenda">${days.map((k, i) => {
+    const why = skipReason(s, k), its = inRange(s, k) && !why ? s.items.filter(it => occurs(s, it, k)).sort(byStart) : [];
+    const what = !inRange(s, k) ? 'Fuera de la vigencia' : why ? (why === 'Día saltado' ? '🚫 Día saltado' : '🇨🇴 ' + why) : 'Sin actividades';
+    return `<div class="ag-day ${k === ui.today ? 'today' : ''} ${its.length ? '' : 'empty'}"><div class="ag-date"><span>${WD_SHORT[i]}</span><b>${+k.slice(8)}</b></div>
+      <div class="ag-acts">${its.length ? its.map(it => actHtml(s, it, k)).join('') : `<span class="muted small">${esc(what)}</span>`}</div></div>`;
+  }).join('')}</div>`;
   return h + `<div class="period-panels">${panelToggle(s)}<div class="pp-grid">${periodPanels(s, mon, D.add(mon, 6), 'esta semana')}</div></div>`;
 }
 
@@ -182,6 +189,9 @@ function monthlyView(s, key) {
     h += `<div class="cal-cell static ${k === ui.today ? 'today' : ''} ${inRange(s, k) ? '' : 'off'}"><span class="num">${+k.slice(8)}</span>${its.length ? `<span class="dots"><i class="d" style="background:${s.color}"></i></span>` : ''}<div class="cell-acts">${its.map(it => actHtml(s, it, k)).join('')}</div></div>`;
   });
   h += '</div>';
+  // Celular: las celdas solo muestran un punto; debajo va la lista de los días con actividades
+  const withActs = Cal.monthCells(y, m).filter(Boolean).map(k => [k, s.items.filter(it => occurs(s, it, k)).sort(byStart)]).filter(([, its]) => its.length);
+  h += `<div class="sched-agenda mo-agenda">${withActs.length ? withActs.map(([k, its]) => `<div class="ag-day ${k === ui.today ? 'today' : ''}"><div class="ag-date"><span>${WD_SHORT[D.wd(D.parse(k))]}</span><b>${+k.slice(8)}</b></div><div class="ag-acts">${its.map(it => actHtml(s, it, k)).join('')}</div></div>`).join('') : '<p class="empty-note">Sin actividades este mes.</p>'}</div>`;
   const first = `${y}-${D.pad(m + 1)}-01`, last = `${y}-${D.pad(m + 1)}-${D.pad(D.daysIn(y, m + 1))}`;
   return h + `<div class="period-panels">${panelToggle(s)}<div class="pp-grid">${periodPanels(s, first, last, 'este mes')}</div></div>`;
 }
@@ -203,7 +213,7 @@ function schedCard(s) {
   const a = anchorOf(s);
   const view = s.type === 'daily' ? dailyView(s, a) : s.type === 'weekly' ? weeklyView(s, a) : monthlyView(s, a);
   const items = s.items.length
-    ? `<div class="it-list">${s.items.slice().sort(byStart).map(it => { const c = itemConflicts(s, it); return `<span class="it-chip ${c.length ? 'clashing' : ''}" style="--c:${s.color}" ${c.length ? `title="Se cruza con: ${esc(c.map(o => o.title).join(', '))}"` : ''}>${c.length ? '⚠ ' : ''}<b>${esc(it.title)}</b> · ${esc(itemWhen(s, it))}<button class="icon-btn mini edit" data-action="edit-item" data-sid="${esc(s.id)}" data-iid="${esc(it.id)}" aria-label="Editar actividad" title="Editar">${ICON_EDIT}</button><button class="icon-btn mini" data-action="del-item" data-sid="${esc(s.id)}" data-iid="${esc(it.id)}" aria-label="Eliminar actividad">${ICON_X}</button></span>`; }).join('')}</div>`
+    ? `<div class="it-list">${s.items.slice().sort(byStart).map(it => { const c = itemConflicts(s, it); return `<span class="it-chip ${c.length ? 'clashing' : ''}" style="--c:${s.color}" ${c.length ? `title="Se cruza con: ${esc(c.map(o => o.title).join(', '))}"` : ''}><span class="it-txt">${c.length ? '⚠ ' : ''}<b>${esc(it.title)}</b> · ${esc(itemWhen(s, it))}</span><button class="icon-btn mini edit" data-action="edit-item" data-sid="${esc(s.id)}" data-iid="${esc(it.id)}" aria-label="Editar actividad" title="Editar">${ICON_EDIT}</button><button class="icon-btn mini" data-action="del-item" data-sid="${esc(s.id)}" data-iid="${esc(it.id)}" aria-label="Eliminar actividad">${ICON_X}</button></span>`; }).join('')}</div>`
     : '<p class="empty-note">Aún no tiene actividades. Agrégalas con «+ Agregar actividad».</p>';
 
   // Diario: usa la fecha de arriba (Ayer/Hoy/Mañana). Semanal y mensual: se mueven por semana o por mes.

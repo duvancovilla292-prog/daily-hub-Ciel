@@ -8,8 +8,11 @@ function toast(msg, type = 'info') {
   const el = document.createElement('div');
   el.className = 'toast ' + type;
   el.textContent = msg;
+  if (type === 'error') el.setAttribute('role', 'alert');
+  const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 320); };
+  el.addEventListener('click', close);             // tocar el aviso lo cierra
   $('#toasts').appendChild(el);
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, type === 'error' ? 5000 : 2600);
+  setTimeout(close, type === 'error' ? 5000 : 2600);
 }
 
 /* ===== Selector de varios (chips + "Agregar…") =====
@@ -202,6 +205,34 @@ document.addEventListener('wheel', e => {   // la rueda sobre el menú ⋮ no mu
   if (m && (m.scrollHeight <= m.clientHeight || (e.deltaY > 0 && m.scrollTop + m.clientHeight >= m.scrollHeight - 1) || (e.deltaY < 0 && m.scrollTop <= 0))) e.preventDefault();
 }, { passive: false });   // al desplazar la página (no al abrirlo)
 
+/* ===== Foco en las ventanas =====
+   Al cerrar una ventana, el foco vuelve al botón que la abrió (si todavía existe). En celular no se le
+   devuelve a un campo de texto, para que no salga el teclado. Tab no se escapa de la ventana de arriba. */
+function rememberFocus() {
+  const el = document.activeElement;
+  return () => {
+    if (!el || el === document.body || !el.isConnected || typeof el.focus !== 'function') return;
+    if (isTouch() && el.matches('input:not([type=checkbox]):not([type=radio]), textarea, select')) return;
+    if (document.querySelector('#modalRoot .overlay, #sheetRoot .overlay, .confirm-layer') && !el.closest('#modalRoot, #sheetRoot, .confirm-layer')) return;   // otra ventana sigue abierta encima
+    el.focus({ preventScroll: true });
+  };
+}
+function topDialog() {
+  const layers = $$('.confirm-layer');
+  if (layers.length) return layers[layers.length - 1];
+  return $('#modalRoot .overlay') || $('#sheetRoot .overlay') || (!$('#adminPanel').hidden ? $('#adminPanel') : null);
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const d = topDialog(); if (!d) return;
+  const f = $$('button, [href], input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"])', d)
+    .filter(x => !x.disabled && x.getClientRects().length && getComputedStyle(x).visibility !== 'hidden');
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], inside = d.contains(document.activeElement);
+  if (e.shiftKey && (document.activeElement === first || !inside)) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !inside)) { e.preventDefault(); first.focus(); }
+});
+
 /* ===== Ventana emergente para crear o editar =====
    Puede mover dentro un formulario que ya existe en la página (#formStore: conserva sus ids y eventos)
    o mostrar uno armado al momento. Si se escribió algo y se intenta cerrar, pregunta antes de descartarlo.
@@ -216,19 +247,22 @@ function openSheet({ title, node, html, wide, isDirty, onCancel, onClose, focus 
   let home = null;
   if (node) { home = { parent: node.parentNode, next: node.nextSibling }; body.appendChild(node); }
   else body.innerHTML = html;
-  sheet = { node, home, dirty: false, isDirty, onCancel, onClose };
+  sheet = { node, home, dirty: false, isDirty, onCancel, onClose, back: rememberFocus() };
   $('.overlay', root).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) requestCloseSheet(); });
+  const dlg = $('.form-sheet', root); dlg.tabIndex = -1;
   if (focus && !isTouch()) setTimeout(() => { if (!body.contains(document.activeElement)) body.querySelector('input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not(.combo-input), textarea')?.focus(); }, 30);   // no quita el cursor si ya se tocó otro campo
+  else if (!dlg.contains(document.activeElement)) dlg.focus({ preventScroll: true });   // celular: el foco entra a la ventana sin abrir el teclado
   return body;
 }
 const sheetOpen = () => !!sheet;
 function closeSheetNow() {
   if (!sheet) return;
-  const { node, home, onClose } = sheet;
+  const { node, home, onClose, back } = sheet;
   sheet = null;
   if (node && home) home.parent.insertBefore(node, home.next);
   $('#sheetRoot').innerHTML = '';
   if (onClose) onClose();
+  if (!sheet && !document.activeElement?.closest?.('#modalRoot, #sheetRoot')) back();
 }
 /** Cerrar por ✕, Cancelar, Esc o tocando fuera: si hay algo escrito, pregunta. */
 async function requestCloseSheet() {
@@ -298,7 +332,8 @@ function modal({ title, body, actions }) {
   return new Promise(resolve => {
     const root = $('#modalRoot');
     root.innerHTML = `<div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal"><h3>${esc(title)}</h3><p>${body}</p><div class="modal-actions">${actions.map((a, i) => `<button class="btn ${a.cls || 'btn-ghost'}" data-m="${i}">${esc(a.label)}</button>`).join('')}</div></div></div>`;
-    const close = v => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); resolve(v); };
+    const back = rememberFocus();
+    const close = v => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); back(); resolve(v); };
     const onKey = e => { if (e.key === 'Escape') close(null); };
     document.addEventListener('keydown', onKey);
     root.querySelector('.overlay').addEventListener('click', e => {
@@ -307,7 +342,8 @@ function modal({ title, body, actions }) {
       else if (e.target.classList.contains('overlay')) close(null);
     });
     const btns = $$('[data-m]', root);
-    btns[btns.length - 1].focus();
+    // Si la opción final borra o descarta, el foco va a la segura: Enter no elimina sin querer
+    (btns[btns.length - 1].classList.contains('btn-danger') ? btns.find(b => !b.classList.contains('btn-danger')) || btns[0] : btns[btns.length - 1]).focus();
   });
 }
 
@@ -318,7 +354,8 @@ function askDiscard() {
     el.className = 'overlay confirm-layer'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = `<div class="modal"><h3>Descartar cambios</h3><p>Cambiaste algo que no se ha guardado. ¿Quieres descartarlo?</p>
       <div class="modal-actions"><button class="btn btn-ghost" data-v="0">Seguir editando</button><button class="btn btn-danger" data-v="1">Descartar</button></div></div>`;
-    const done = v => { el.remove(); document.removeEventListener('keydown', key, true); res(v); };
+    const back = rememberFocus();
+    const done = v => { el.remove(); document.removeEventListener('keydown', key, true); back(); res(v); };
     const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(false); } };
     el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) done(b.dataset.v === '1'); else if (e.target === el) done(false); });
     document.addEventListener('keydown', key, true);
@@ -338,7 +375,8 @@ function formModal({ title, desc, fields, submit, check }) {
       </form></div>`;
     const f = $('#fm', root), err = $('#fmErr', root);
     let dirty = false, asking = false;
-    const close = v => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); resolve(v); };
+    const back = rememberFocus();
+    const close = v => { root.innerHTML = ''; document.removeEventListener('keydown', onKey); back(); resolve(v); };
     // Cancelar, Esc o tocar fuera: si se cambió algo, se pregunta antes de perderlo (como al crear)
     const cancel = async () => {
       if (asking) return;
@@ -356,6 +394,7 @@ function formModal({ title, desc, fields, submit, check }) {
     });
     $('[data-c]', root).addEventListener('click', cancel);
     $('.overlay', root).addEventListener('mousedown', e => { if (e.target.classList.contains('overlay')) cancel(); });
-    if (!isTouch()) { const first = f.querySelector('input:not([type=checkbox]):not([type=radio]):not(.combo-input),textarea'); if (first) first.focus(); }
+    const first = !isTouch() && f.querySelector('input:not([type=checkbox]):not([type=radio]):not(.combo-input),textarea');
+    if (first) first.focus(); else { f.tabIndex = -1; f.focus({ preventScroll: true }); }
   });
 }

@@ -97,6 +97,9 @@ $('#searchInput').addEventListener('input', e => {
   ui.query = norm(ui.queryRaw);
   render();
 });
+$('#searchInput').addEventListener('keydown', e => {   // Esc con el buscador vacío lo vuelve a esconder (celular)
+  if (e.key === 'Escape' && !e.target.value) { setSearchOpen(false); e.target.blur(); }
+});
 
 $('#importFile').addEventListener('change', async e => {
   const file = e.target.files[0];
