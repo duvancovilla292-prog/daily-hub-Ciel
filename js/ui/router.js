@@ -5,13 +5,12 @@
 function render() {
   renderHeader();
   ({ today: renderToday, calendar: renderCalendar, tasks: renderTasks, notes: renderNotes, birthdays: renderBirthdays, schedule: renderSchedule })[ui.tab]();
-  renderSheet();
   refreshPersonSheet();
 }
 
 function goTab(tab) {
   flushScratch();
-  ui.tab = tab; ui.sheet = false;
+  ui.tab = tab;
   document.body.dataset.tab = tab;                    // el CSS muestra Ayer/Hoy/Mañana solo donde importa el día
   $$('.view').forEach(v => v.hidden = v.id !== 'view-' + tab);
   $$('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
@@ -54,5 +53,7 @@ function applyTheme() {
   r.style.setProperty('--accent', acc);
   r.style.setProperty('--accent2', acc2);
   r.style.setProperty('--on-accent', onColor(lum(acc)));
-  r.style.setProperty('--on-primary', (lum(acc) + lum(acc2)) / 2 > .42 ? '#04121f' : '#ffffff');
+  // Texto del botón principal (degradado entre los dos colores): el que mejor se lea en el PEOR de los dos extremos
+  const ratio = (x, y) => (Math.max(x, y) + .05) / (Math.min(x, y) + .05), worst = c => Math.min(ratio(lum(c), lum(acc)), ratio(lum(c), lum(acc2)));
+  r.style.setProperty('--on-primary', worst('#04121f') >= worst('#ffffff') ? '#04121f' : '#ffffff');
 }

@@ -10,11 +10,12 @@ function renderNotes() {
   $('#scratchEditor').hidden = day;
   $('#noteScope').value = ui.noteScope;
   if (day) renderEditor();
-  else {
-    const ta = $('#scratchArea');                                        // si se está escribiendo (o falta guardar), no se pisa
-    if (pendingScratch === null && document.activeElement !== ta) ta.value = state.scratchpad;
-    updateScratchCount();
-  }
+  const ta = $('#scratchArea');                                          // si se está escribiendo (o falta guardar), no se pisa
+  if (pendingScratch === null && document.activeElement !== ta) ta.value = state.scratchpad;
+  updateScratchCount();
+  $('#saveStatus').hidden = day;                                         // "Guardada / Guardando" es del Bloc rápido
+  document.body.classList.toggle('note-active-scope', ui.noteScope === 'active');
+  document.body.classList.toggle('note-open', !!(ui.editor.id && findNote(ui.editor.id)));
   updateStatus();
   renderNotesList();
 }
@@ -35,7 +36,8 @@ function renderEditor() {
   fillLinkSelect($('#noteLink'), e.link);
   fillPicker($('#notePersons'), e.persons || []);
   fillPicker($('#noteTasks'), e.tasks || []);
-  $('#btnDelNote').hidden = !e.id;
+  $('#btnDelNote').hidden = true;                      // Eliminar está en la lectura de la nota (no se repite en el editor)
+  $('#mdHint').hidden = e.type !== 'text';
   updateCount();
 }
 

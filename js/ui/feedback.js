@@ -22,7 +22,7 @@ function pickerOptions(kind, exclude) {
   return state.birthdays.filter(b => b.id !== exclude && (kind !== 'people' || kindOf(b) === 'birthday'))
     .sort((a, b) => norm(a.name).localeCompare(norm(b.name)))
     .map(b => ({ value: b.id, label: `${kindIcon(b)} ${dateName(b)}`, sub: [b.relation, b.nick ? `“${b.nick}”` : '', catName(b.category)].filter(Boolean).join(' · '),
-      find: [b.name, dateName(b), b.nick, b.relation, catName(b.category), b.tag].filter(Boolean).join(' ') }));
+      find: bdayFind(b) }));
 }
 function pickerInner(kind, name, selected, exclude) {
   const opts = pickerOptions(kind, exclude), byId = new Map(opts.map(o => [o.value, o.label]));

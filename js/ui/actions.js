@@ -52,6 +52,30 @@ function linkedNote({ tasks, notes }) {
   return `<br><br>Tiene vinculadas ${[tasks.length && plural(tasks.length, 'tarea', 'tareas'), notes.length && plural(notes.length, 'nota', 'notas')].filter(Boolean).join(' y ')}: se conservan, sin el vínculo.` +
     (reps ? ` ${reps === 1 ? 'La que se repetía pasa' : 'Las que se repetían pasan'} a ser de un solo día: hecha si la marcaste algún día; si no, para hoy.` : '');
 }
+/** Ventana de tarea (la misma para crear y para editar). */
+function openTaskForm({ task: t = null, key = '', person = '', note = '', back = '' } = {}) {
+  const f = $('form[data-form=task]');
+  f.reset();
+  if (t) {
+    f.dataset.edit = t.id;
+    const v = { title: t.title, mode: t.mode, date: t.date, time: t.time || '', due: t.due || '', priority: t.priority, tags: (t.tags || []).join(', '), subtasks: (t.subtasks || []).map(x => x.text).join('\n') };
+    Object.entries(v).forEach(([k, x]) => { f.elements[k].value = x; });
+    fillLinkSelect($('#taskLink'), linkValue(t.link));
+    fillPicker($('#taskPersons'), t.persons || []);
+    fillPicker($('#taskNotes'), t.notes || []);
+    f.querySelector('.more-opts').open = !!((t.tags || []).length || (t.subtasks || []).length);
+  } else {
+    delete f.dataset.edit;
+    f.elements.date.value = key && D.isValidKey(key) ? key : ui.active;
+    fillLinkSelect($('#taskLink'), '');
+    fillPicker($('#taskPersons'), person ? [person] : []);
+    fillPicker($('#taskNotes'), note ? [note] : []);
+    f.querySelector('.more-opts').open = false;
+  }
+  f.querySelector('.btn-primary').textContent = t ? 'Guardar cambios' : 'Agregar tarea';
+  syncTaskForm(f);
+  openSheet({ title: t ? 'Editar tarea' : 'Nueva tarea', node: f, onClose: () => { delete f.dataset.edit; if (back) setTimeout(() => openPersonSheet(back), 0); } });
+}
 const findNote = id => Object.entries(state.notes).flatMap(([k, arr]) => arr.map(n => [k, n])).find(([, n]) => n.id === id) || null;
 
 /** Si la nota que se está editando tiene cambios sin guardar, pregunta antes de perderlos. */
@@ -68,7 +92,6 @@ const actions = {
     if (matchMedia('(max-width: 1000px)').matches) $('#calDay').scrollIntoView({ behavior: 'smooth', block: 'start' });   // en celular el detalle queda debajo
   },
   'go-today-view': el => { setActiveSilent(el.dataset.key); goTab('today'); },
-  'close-sheet': () => { ui.sheet = false; renderSheet(); },
   'clear-search': () => { $('#searchInput').value = ''; ui.query = ''; ui.queryRaw = ''; render(); },
   'cloud': () => window.Cloud ? window.Cloud.open() : toast('La sincronización no está disponible aquí. Abre la app desde su página web (no desde el archivo en la carpeta).', 'error'),
   'theme': () => { state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark'; applyTheme(); commit(); render(); },
@@ -85,40 +108,7 @@ const actions = {
   },
 
   'task-status': el => { ui.taskStatus = el.dataset.v; renderTasks(); },
-  'edit-task': async el => {
-    const t = state.tasks.find(x => x.id === el.dataset.id); if (!t) return;
-    const cur = linkValue(t.link);
-    let data;
-    const pending = formModal({
-      title: 'Editar tarea', desc: '',
-      fields: `<label>Título <input name="title" required maxlength="140" value="${esc(t.title)}"></label>
-        <label>Tipo <select name="mode" data-change="task-mode">${Object.entries(TASK_MODES).map(([k, l]) => `<option value="${k}" ${k === t.mode ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <div class="row2">
-          <label><span class="lbl-date">Fecha</span> <input type="date" name="date" required value="${t.date}"></label>
-          <label>Hora <input type="time" name="time" value="${t.time || ''}"></label>
-        </div>
-        <label class="due-wrap"><span class="lbl-due">Fecha límite</span> <input type="date" name="due" value="${t.due}"></label>
-        <div class="row2">
-          <label>Prioridad <select name="priority">${Object.entries(PRIO).map(([k, p]) => `<option value="${k}" ${k === t.priority ? 'selected' : ''}>${p.label}</option>`).join('')}</select></label>
-          <label>Vincular al horario <select name="link"><option value="">Sin vincular</option>${linkOptions().map(o => `<option value="${o.value}" ${o.value === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}</select></label>
-        </div>
-        <div class="field"><span class="lbl">Personas o fechas</span>${pickerHtml('persons', 'persons', t.persons || [])}</div>
-        <div class="field"><span class="lbl">Notas vinculadas</span>${pickerHtml('notes', 'notes', t.notes || [])}</div>
-        <p class="muted small mode-help" hidden></p>
-        <label>Etiquetas <input name="tags" maxlength="160" placeholder="casa, campus (opcional)" value="${esc((t.tags || []).join(', '))}"></label>
-        <label>Subtareas <textarea name="subtasks" rows="3" placeholder="Una por línea (opcional)">${esc((t.subtasks || []).map(x => x.text).join('\n'))}</textarea></label>
-        ${comboHtml('people', 'sub', '+ Agregar persona como subtarea…')}`,
-      submit: 'Guardar cambios',
-      check: form => { const r = readTaskForm(form); if (typeof r === 'string') return r; data = r; return true; }
-    });
-    syncTaskForm($('#fm'));
-    const f = await pending;
-    if (!f) return;
-    if (data.mode !== 'repeat') t.doneDates = [];
-    const { subTexts, ...rest } = data;
-    Object.assign(t, rest, { subtasks: mergeSubtasks(t.subtasks || [], subTexts) });
-    commit(); render(); toast('Tarea actualizada', 'ok');
-  },
+  'edit-task': el => { const t = state.tasks.find(x => x.id === el.dataset.id); if (t) openTaskForm({ task: t }); },
   'del-task': async el => {
     const t = state.tasks.find(x => x.id === el.dataset.id); if (!t) return;
     const ok = await modal({ title: 'Eliminar tarea', body: `¿Seguro que quieres eliminar la tarea <b>${esc(t.title)}</b>?`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
@@ -147,10 +137,12 @@ const actions = {
   },
   'del-bday': async el => {
     const b = state.birthdays.find(x => x.id === el.dataset.id); if (!b) return;
-    const ok = await modal({ title: 'Eliminar fecha', body: `¿Seguro que quieres eliminar ${kindOf(b) === 'birthday' ? 'el cumpleaños de ' : ''}<b>${esc(dateName(b))}</b> (${b.day} de ${MONTHS[b.month - 1]})?`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
+    const auto = state.tasks.filter(t => /^r\d+-/.test(t.id) && t.id.endsWith('-' + b.id) && !t.completed);   // sus tareas automáticas de regalo
+    const ok = await modal({ title: 'Eliminar fecha', body: `¿Seguro que quieres eliminar ${kindOf(b) === 'birthday' ? 'el cumpleaños de ' : ''}<b>${esc(dateName(b))}</b> (${b.day} de ${MONTHS[b.month - 1]})?${auto.length ? `<br><br>También se quitará ${auto.length === 1 ? 'su tarea automática pendiente' : `sus ${auto.length} tareas automáticas pendientes`} (${esc(auto.map(t => t.title).join(', '))}).` : ''}`, actions: [{ label: 'Cancelar', value: false }, { label: 'Eliminar', value: true, cls: 'btn-danger' }] });
     if (!ok) return;
     const snap = snapshot();
     state.birthdays = state.birthdays.filter(x => x.id !== b.id);
+    state.tasks = state.tasks.filter(t => !auto.includes(t));
     const drop = x => { if (x.persons) x.persons = x.persons.filter(p => p !== b.id); };
     state.tasks.forEach(drop); Object.values(state.notes).flat().forEach(drop); state.birthdays.forEach(drop);
     state.tasks.forEach(t => (t.subtasks || []).forEach(x => { if (x.person === b.id) x.person = ''; }));
@@ -301,17 +293,7 @@ const actions = {
       <label>Día <input type="date" name="day" required value="${esc(ui.active)}"></label>
       <div class="sheet-foot"><button type="button" class="btn btn-ghost" data-action="sheet-close">Cancelar</button><button class="btn btn-primary">Saltar ese día</button></div></form>` });
   },
-  'new-task': el => {
-    const f = $('form[data-form=task]');
-    f.reset();
-    f.elements.date.value = el.dataset.key && D.isValidKey(el.dataset.key) ? el.dataset.key : ui.active;
-    fillLinkSelect($('#taskLink'), '');
-    fillPicker($('#taskPersons'), el.dataset.person ? [el.dataset.person] : []);
-    fillPicker($('#taskNotes'), el.dataset.note ? [el.dataset.note] : []);
-    syncTaskForm(f);
-    const back = el.dataset.back === 'person' ? el.dataset.person : '';
-    openSheet({ title: 'Nueva tarea', node: f, onClose: back ? () => setTimeout(() => openPersonSheet(back), 0) : null });
-  },
+  'new-task': el => openTaskForm({ key: el.dataset.key, person: el.dataset.person, note: el.dataset.note, back: el.dataset.back === 'person' ? el.dataset.person : '' }),
   'new-bday': el => {
     const preset = el && el.dataset && DATE_KINDS[el.dataset.kind] ? { kind: el.dataset.kind } : null;
     openSheet({ title: 'Nueva fecha importante', html: `<form data-form="birthday" class="stack" autocomplete="off">${bdayFieldsHtml(preset)}
@@ -427,7 +409,8 @@ const actions = {
         const fd = new FormData(form);
         const title = String(fd.get('title')).trim(), start = String(fd.get('start') || ''), end = String(fd.get('end') || '');
         if (!title) return 'Escribe el nombre de la actividad';
-        if (start && end && end < start) return 'La hora de fin es anterior a la de inicio';
+        if (start && end && end < start) return 'La hora de fin es anterior a la de inicio (si pasa la medianoche, divídela en dos actividades)';
+        if (start && end && end === start) return 'La actividad empieza y termina a la misma hora';
         data = { title, start, end };
         if (s.type === 'weekly') { data.days = fd.getAll('days').map(Number); if (!data.days.length) return 'Elige al menos un día de la semana'; }
         if (s.type === 'monthly') { data.day = +fd.get('day'); if (!Number.isInteger(data.day) || data.day < 1 || data.day > 31) return 'Día del mes inválido'; }
@@ -469,11 +452,6 @@ const actions = {
     state.settings.font = el.dataset.v === 'aetheri' ? 'aetheri' : 'normal';
     applyFont(); commit(); renderDash();
   },
-  'toggle-font': () => {
-    state.settings.font = state.settings.font === 'aetheri' ? 'normal' : 'aetheri';
-    applyFont(); commit(); renderHeader();
-    toast(state.settings.font === 'aetheri' ? 'Tipografía Aetheri activada' : 'Tipografía normal', 'ok');
-  },
   'export': () => {
     if (!ui.admin) return toast('Inicia sesión con Google para descargar un respaldo', 'error');
     downloadBackup();
@@ -504,7 +482,7 @@ const actions = {
     clearTimeout(scratchTimer); pendingScratch = null;
     const snap = snapshot();
     state.tasks = []; state.notes = {}; state.birthdays = []; state.schedules = []; state.scratchpad = '';
-    ui.editor = newEditor(ui.active); ui.anchors = {}; ui.openForms.clear(); ui.sheet = false;
+    ui.editor = newEditor(ui.active); ui.anchors = {}; ui.openForms.clear();
     commit(); render(); offerUndo(snap, 'Todos los datos fueron eliminados');
   }
 };
@@ -525,7 +503,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modalRoot').firstChild && sheetOpen()) { requestCloseSheet(); return; }
   if (e.key === 'Escape' && !$('#modalRoot').firstChild) {
     if (ui.adminOpen) actions['admin-close']();
-    else if (ui.sheet) actions['close-sheet']();
   }
   const t = e.target;
   if (e.key === 'Enter' && t.classList && t.classList.contains('li-text')) {   // Enter en una lista: nuevo ítem debajo

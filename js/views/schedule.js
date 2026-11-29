@@ -17,7 +17,7 @@ const vigencia = s => `${s.startDate ? 'Desde ' + D.full(s.startDate) : 'Sin fec
 /** Rango de horas visible: el configurado en el horario (por defecto 6:00 AM – 9:00 PM),
     ampliado automáticamente si alguna actividad queda fuera. */
 function hourRange(s) {
-  let a = s.hourStart, b = s.hourEnd;
+  let a = s.hourStart, b = Math.max(s.hourStart, s.hourEnd - 1);          // última franja: la que termina en la hora final
   s.items.forEach(it => {
     if (!it.start) return;
     a = Math.min(a, hourOf(it.start));
@@ -30,7 +30,7 @@ function hourRange(s) {
 /* --- Línea de tiempo: cada actividad ocupa el alto de su duración --- */
 const HOUR_PX = 72;                                   // alto de una hora en la línea de tiempo
 const toMin = t => hourOf(t) * 60 + +t.slice(3, 5);
-const endMin = it => it.end && it.end > it.start ? toMin(it.end) : toMin(it.start) + 30;   // sin hora de fin: se dibuja de 30 min
+const endMin = it => it.end && it.end > it.start ? toMin(it.end) : it.end && it.end < it.start ? 1440 : toMin(it.start) + 30;   // si "termina antes de empezar", va hasta medianoche   // sin hora de fin: se dibuja de 30 min
 
 /** Bloques posicionados (top/alto según la hora). Las actividades que se cruzan se reparten en columnas. */
 /** Reparte en columnas lo que se solapa: cada elemento ({s0, e0} en minutos, ordenados) recibe su columna c y el total n. */
@@ -48,8 +48,9 @@ function laneLayout(list) {
 }
 
 function timelineBlocks(s, its, lo, hi, key) {   // lo/hi: minutos del borde superior e inferior
+  const minM = Math.ceil(24 * 60 / HOUR_PX);                                  // 24 px de alto mínimo, en minutos
   const list = its.filter(it => it.start).map(it => ({ it, s0: Math.max(toMin(it.start), lo), e0: Math.min(endMin(it), hi) }))
-    .filter(x => x.e0 > x.s0).sort((x, y) => x.s0 - y.s0 || y.e0 - x.e0);
+    .filter(x => x.e0 > x.s0).map(x => ({ ...x, e0: Math.max(x.e0, x.s0 + minM) })).sort((x, y) => x.s0 - y.s0 || y.e0 - x.e0);
   laneLayout(list);
   return list.map(x => {
     const top = (x.s0 - lo) * HOUR_PX / 60 + 1, h = Math.max((x.e0 - x.s0) * HOUR_PX / 60, 24);
@@ -79,7 +80,7 @@ function timelineBlocks(s, its, lo, hi, key) {   // lo/hi: minutos del borde sup
 const hourOptions = sel => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === sel ? 'selected' : ''}>${hourLabel(h)}</option>`).join('');
 
 /* --- Apartados de Tareas y Notas del periodo (día, semana o mes), con "Todas / Solo vinculadas" --- */
-const onlyLinked = s => ui.panelMode[s.id] === 'linked';
+const onlyLinked = s => (ui.panelMode[s.id] || 'linked') === 'linked';   // por defecto: solo lo vinculado a este horario (si no, cada horario repite lo mismo)
 function panelToggle(s) {
   const m = onlyLinked(s) ? 'linked' : 'all';
   return `<div class="seg panel-mode" role="group" aria-label="Qué tareas y notas mostrar">
@@ -122,7 +123,7 @@ const actHtml = (s, it, key) => `<div class="act" style="--c:${s.color}"><b>${es
 function dayNotice(s, key, inside) {
   if (!inside) return '<p class="off-msg">Este día queda fuera de la vigencia o de los días en que aplica el horario.</p>';
   const why = skipReason(s, key);
-  if (why === 'Día saltado') return `<p class="off-msg">🚫 Día saltado: hoy no hay actividades de este horario. <button class="btn btn-ghost btn-xs" data-action="unskip" data-id="${esc(s.id)}" data-key="${esc(key)}">Restaurar</button></p>`;
+  if (why === 'Día saltado') return `<p class="off-msg">🚫 Día saltado: ${key === ui.today ? 'hoy' : 'ese día'} no hay actividades de este horario. <button class="btn btn-ghost btn-xs" data-action="unskip" data-id="${esc(s.id)}" data-key="${esc(key)}">Restaurar</button></p>`;
   if (why) return `<p class="off-msg">🇨🇴 ${esc(why)}: este horario no aplica en festivos.</p>`;
   return s.items.length ? `<p class="skip-line"><button class="btn btn-ghost btn-xs" data-action="skip-today" data-id="${esc(s.id)}" data-key="${esc(key)}">Saltar este día</button></p>` : '';
 }

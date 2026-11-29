@@ -10,7 +10,6 @@
 .today-side .panel { min-height: 0; align-items: stretch; }
 .today-side .tasks { width: 100%; }
 .today-side .note-chip { align-self: flex-start; }
-.quick .quick-time { width: 110px; flex: none; }
 .task-act { border-left-style: dashed; }
 .tl-act.done b { text-decoration: line-through; opacity: .7; }
 .tl-act .act-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
@@ -61,7 +60,7 @@
 .sched-opts summary { color: var(--muted); }
 
 @media (max-width: 1000px) {
-  .today-grid { grid-template-columns: 1fr; }
+  .today-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Personas: ficha, vínculo y tarjeta que se toca */
@@ -90,7 +89,6 @@
 .person-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .person-actions .btn { display: inline-flex; align-items: center; gap: 6px; }
 .person .sub { margin: 4px 0 0; }
-.person-notes { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* Fechas importantes: avatar con ícono, filtro por tipo y "por vencer" */
 .avatar.icon { font-size: 1.25rem; }
@@ -154,3 +152,11 @@
 .bday-search { margin: 0; flex: 1 1 240px; min-width: 0; }
 .bday-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .bday-bar select { flex: 0 1 220px; min-width: 0; }
+
+/* Textos largos (títulos, enlaces pegados) nunca ensanchan la página en celular */
+.today-grid > *, .today-side .panel, .cal-day > * { min-width: 0; }
+.note-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-name, .note-item span, .note-item em, .read-text, .read-list li, .person-link, .alert b { overflow-wrap: anywhere; }
+.search-results { margin-bottom: var(--gap); display: flex; flex-direction: column; gap: 8px; }
+.search-results .sub { margin: 6px 0 0; }
+.link-btn { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 3px; cursor: pointer; }

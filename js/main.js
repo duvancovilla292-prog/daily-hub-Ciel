@@ -12,6 +12,11 @@ applyTheme();
 applyFont();
 render();
 
-const todays = Cal.birthdaysOn(ui.today);
-if (todays.length) toast('🎉 Hoy: ' + todays.map(x => kindIcon(x.b) + ' ' + dateName(x.b)).join(', '), 'ok');
+// Pasada la medianoche con la app abierta, "Hoy" avanza solo (si estabas viendo hoy, pasas al nuevo día)
+setInterval(() => {
+  const k = D.todayKey(); if (k === ui.today) return;
+  const wasToday = ui.active === ui.today;
+  ui.today = k; if (wasToday) setActiveSilent(k);
+  ensureGiftTasks(); render();
+}, 60000);
 if (!Store.available) toast('El almacenamiento del navegador no está disponible: los datos no se conservarán al cerrar.', 'error');

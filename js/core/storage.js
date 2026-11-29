@@ -140,6 +140,7 @@ const Store = {
         nick: typeof b.nick === 'string' ? b.nick.trim().slice(0, 30) : '',
         relation: typeof b.relation === 'string' ? b.relation.trim().slice(0, 30) : '',
         remind: Number.isInteger(+b.remind) && +b.remind >= 1 && +b.remind <= 60 ? +b.remind : 0,          // días antes para la tarea (0 = no)
+        remindDays: Number.isInteger(+b.remindDays) && +b.remindDays >= 1 && +b.remindDays <= 60 ? +b.remindDays : 0,   // los días elegidos se recuerdan aunque se apague
         giftYears: Array.isArray(b.giftYears) ? [...new Set(b.giftYears.map(Number).filter(n => Number.isInteger(n) && n > 1900 && n < 2200))].sort() : [],
         giftDates: Array.isArray(b.giftDates) ? [...new Set(b.giftDates.filter(D.isValidKey))].sort().slice(-24) : [],
         persons: kind === 'event' ? idList(b.persons) : [] });          // otras fechas: personas vinculadas (ej. aniversario ↔ la pareja)

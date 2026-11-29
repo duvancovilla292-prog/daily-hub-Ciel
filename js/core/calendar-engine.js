@@ -27,12 +27,16 @@ function itemConflicts(s, it) {
   const toM = t => +t.slice(0, 2) * 60 + +t.slice(3, 5);
   const span = x => [toM(x.start), x.end && x.end > x.start ? toM(x.end) : toM(x.start) + 30];
   const [a0, a1] = span(it);
-  const sameDay = o => s.type === 'weekly' ? o.days.some(d => it.days.includes(d)) : s.type === 'monthly' ? o.day === it.day : true;
+  // Mensual: el día 29, 30 o 31 cae en el último día de los meses cortos, así que también puede chocar con el 28–31
+  const sameDay = o => s.type === 'weekly' ? o.days.some(d => it.days.includes(d)) : s.type === 'monthly' ? (o.day === it.day || (o.day >= 28 && it.day >= 28)) : true;
   return s.items.filter(o => o.id !== it.id && o.start && sameDay(o) && (() => { const [b0, b1] = span(o); return a0 < b1 && b0 < a1; })());
 }
 const byStart = (a, b) => (a.start || '').localeCompare(b.start || '');
 const noteText = n => [n.title, n.content, ...n.items.map(i => i.text)].join(' ');
-const noteLabel = n => n.title || firstLine(n.type === 'list' ? n.items.map(i => i.text).join(', ') : n.content) || 'Nota sin título';
+// Una lista sin título se nombra por su primer ítem ("Leche y 3 más"), no repitiendo todos sus ítems
+const noteLabel = n => n.title || (n.type === 'list'
+  ? (n.items.filter(i => i.text.trim()).length ? firstLine(n.items.find(i => i.text.trim()).text) + (n.items.filter(i => i.text.trim()).length > 1 ? ` y ${n.items.filter(i => i.text.trim()).length - 1} más` : '') : '')
+  : firstLine(n.content)) || 'Nota sin título';
 
 const Cal = {
   /** Celdas del mes (lunes primero). null = hueco fuera del mes. */
@@ -160,10 +164,22 @@ function isOverdue(t) {
   if (t.mode === 'repeat') return taskStatus(t) === 'missed';
   return !t.completed && (t.mode === 'span' ? t.due : t.date) < D.todayKey();
 }
-/** Pendientes "de verdad" (contador de la pestaña): las de un día o periodo sin hacer + las que se repiten hoy y no se han hecho hoy. */
+/** Dónde y cómo se cuenta cada tarea (lo usan la vista Tareas, sus números y el número de la pestaña):
+    - una de un día o periodo: en su fecha; hecha o pendiente.
+    - una que se repite y ocurre en la fecha `key`: en ese día, hecha o no ESE día.
+    - una que se repite y no ocurre ese día: en "Se repiten"; pendiente si sigue vigente o no se cumplió (missed). */
+function taskEntry(t, key) {
+  if (t.mode === 'repeat') {
+    if (taskOn(t, key)) return { t, key, done: doneOn(t, key) };
+    const st = taskStatus(t);
+    return { t, key: null, done: st === 'done', missed: st === 'missed' };
+  }
+  return { t, key: t.date, done: !!t.completed };
+}
+/** Número de la pestaña Tareas: lo mismo que dice "Pendientes" en la vista (con la fecha de hoy y sin filtros). */
 function pendingCount() {
   const today = D.todayKey();
-  return state.tasks.filter(t => t.mode === 'repeat' ? taskOn(t, today) && !t.doneDates.includes(today) : !t.completed).length;
+  return state.tasks.filter(t => !taskEntry(t, today).done).length;
 }
 /** Cuántas veces aparece una tarea que se repite entre dos fechas y cuántas de ellas se hicieron. */
 function repeatProgress(t, from, to) {

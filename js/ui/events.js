@@ -32,7 +32,7 @@ const changes = {
   'task-scope': el => { ui.taskScope = el.value; renderTasks(); },
   'date-pick': el => setActive(el.value),
   'note-scope': el => { ui.noteScope = el.value; renderNotesList(); },
-  'note-date': el => { if (D.isValidKey(el.value)) { ui.editor.date = el.value; markDirty(); } },
+  'note-date': el => { ui.editor.date = el.value; markDirty(); },   // vacía o inválida: se avisa al guardar
   'note-link': el => { ui.editor.link = el.value; markDirty(); },
   'bday-kind': el => syncBdayForm(el.closest('form')),
   'gift-item': el => {
@@ -42,15 +42,30 @@ const changes = {
   },
   'bday-remind': el => {
     const b = state.birthdays.find(x => x.id === el.dataset.id); if (!b) return;
-    const days = +(el.closest('.person-remind')?.querySelector('input[type=number]')?.value) || 7;
-    b.remind = el.checked ? Math.min(60, Math.max(1, days)) : 0;
+    const days = +(el.closest('.person-remind')?.querySelector('input[type=number]')?.value) || b.remindDays || 7;
+    b.remindDays = Math.min(remindMax(b), Math.max(1, days));
+    b.remind = el.checked ? b.remindDays : 0;
+    if (el.checked && !state.tasks.some(t => t.id === giftTaskId(b))) {
+      // Al volver a encenderlo, la próxima vez cuenta de nuevo (aunque antes se hubiera marcado como "ya creada")
+      const y = nextBday(b).date.getFullYear(), key = nextBday(b).key;
+      b.giftYears = (b.giftYears || []).filter(x => x !== y); b.giftDates = (b.giftDates || []).filter(x => x !== key);
+    }
     commit(); const n = ensureGiftTasks(); render();
-    toast(el.checked ? (n ? 'Recordatorio activado: se creó la tarea' : `Recordatorio activado: la tarea aparecerá ${b.remind} ${b.remind === 1 ? 'día' : 'días'} antes (se crea en el mes de la fecha)`) : 'Recordatorio desactivado', 'ok');
+    const isB = kindOf(b) === 'birthday', when = repeatOf(b) === 'yearly' ? 'cuando falte un mes o menos' : 'cuando se acerque la fecha';
+    toast(el.checked ? (n ? 'Recordatorio activado: se creó la tarea' : `Recordatorio activado: la tarea ${isB ? 'del regalo ' : ''}aparecerá ${plural(b.remind, 'día', 'días')} antes (se crea ${when})`) : 'Recordatorio desactivado', 'ok');
   },
   'bday-remind-days': el => {
     const b = state.birthdays.find(x => x.id === el.dataset.id); if (!b) return;
-    const v = Math.min(60, Math.max(1, Math.round(+el.value) || 7)); el.value = v;
-    if (b.remind) { b.remind = v; commit(); ensureGiftTasks(); render(); }
+    const v = Math.min(remindMax(b), Math.max(1, Math.round(+el.value) || 7)); el.value = v;
+    b.remindDays = v;
+    if (b.remind) {
+      b.remind = v;
+      const t = state.tasks.find(x => x.id === giftTaskId(b));          // la tarea ya creada se mueve a la nueva fecha (si no está hecha)
+      if (t && !t.completed) t.date = giftTaskDate(b);
+      ensureGiftTasks();
+    }
+    commit();
+    setTimeout(render, 300);                                            // después del toque que causó el cambio (si no, ese toque se pierde)
   },
   'li-done': el => { ui.editor.items[+el.dataset.i].done = el.checked; markDirty(); updateCount(); },
   'sched-hour': el => {
@@ -174,6 +189,16 @@ const forms = {
     const r = readTaskForm(f);
     if (typeof r === 'string') return toast(r, 'error');
     const { subTexts, ...data } = r;
+    const t = f.dataset.edit && state.tasks.find(x => x.id === f.dataset.edit);
+    if (t) {                                                   // editar: se conserva lo hecho, las subtareas marcadas y los vínculos
+      const both = m => m === 'repeat' ? 'repeat' : 'single';
+      if (both(t.mode) !== both(data.mode)) { t.completed = false; t.doneAt = ''; }   // cambiar entre "se repite" y de un día no la completa sola
+      if (data.mode !== 'repeat') t.doneDates = [];
+      Object.assign(t, data, { subtasks: mergeSubtasks(t.subtasks || [], subTexts) });
+      delete f.dataset.edit;
+      commit(); render(); toast('Tarea actualizada', 'ok');
+      return true;
+    }
     state.tasks.push({ id: uid(), ...data, subtasks: mergeSubtasks([], subTexts), completed: false, doneDates: [] });
     commit();
     ['title', 'link', 'due', 'time', 'tags', 'subtasks'].forEach(n => { f.elements[n].value = ''; });
@@ -184,8 +209,10 @@ const forms = {
   birthday(f) {
     const b = readBdayForm(f);
     if (typeof b === 'string') return toast(b, 'error');
+    const twin = state.birthdays.some(x => norm(x.name) === norm(b.name));
     state.birthdays.push({ id: uid(), ...b });
-    commit(); f.reset(); syncBdayForm(f); render(); toast(`${DATE_KINDS[b.kind].icon} ${dateName(b)} agregado`, 'ok');
+    commit(); f.reset(); syncBdayForm(f); render();
+    toast(`${DATE_KINDS[b.kind].icon} ${dateName(b)} agregado${twin ? ' (ojo: ya había otra fecha con ese nombre)' : ''}`, twin ? 'info' : 'ok');
     return true;
   },
   'bday-cat'(f) {
@@ -219,7 +246,7 @@ const forms = {
     state.schedules.push(s);
     commit(); f.reset(); $('#schedColors input').checked = true; syncSchedForm();
     ui.schedFilter = 'all';
-    ui.anchors[s.id] = start > ui.active || (end && end < ui.active) ? start : ui.active;   // muestra el periodo vigente
+    if (start > ui.active || (end && end < ui.active)) ui.anchors[s.id] = start;   // si aún no empieza (o ya terminó), muestra su inicio
     renderSchedule(); toast('Horario creado: ya puedes agregar actividades', 'ok');
     return true;
   },
@@ -228,7 +255,8 @@ const forms = {
     const fd = new FormData(f);
     const title = String(fd.get('title')).trim(), start = String(fd.get('start') || ''), end = String(fd.get('end') || '');
     if (!title) return;
-    if (start && end && end < start) return toast('La hora de fin es anterior a la de inicio', 'error');
+    if (start && end && end < start) return toast('La hora de fin es anterior a la de inicio (si pasa la medianoche, divídela en dos actividades)', 'error');
+    if (start && end && end === start) return toast('La actividad empieza y termina a la misma hora', 'error');
     const item = { id: uid(), title, start, end, days: [], day: 1 };
     if (s.type === 'weekly') {
       item.days = fd.getAll('days').map(Number);

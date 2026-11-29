@@ -106,5 +106,3 @@
 
 
 /* Selector de horas de la tabla (diario y semanal) */
-.hours-edit { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .8rem; color: var(--muted); }
-.hours-edit select { width: auto; padding: 6px 10px; }

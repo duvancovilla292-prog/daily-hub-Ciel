@@ -50,7 +50,6 @@ const D = {
   },
   isValidKey: k => typeof k === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k) && D.key(D.parse(k)) === k,
   daysIn: (y, m) => new Date(y, m, 0).getDate(),            // m: 1-12
-  isLeap: y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0,
   wd: d => (d.getDay() + 6) % 7,                            // 0 = lunes … 6 = domingo
   monday: k => D.add(k, -D.wd(D.parse(k))),
   long: k => { const d = D.parse(k); return `${WD_LONG[D.wd(d)]}, ${d.getDate()} de ${MONTHS[d.getMonth()]} de ${d.getFullYear()}`; },
@@ -90,12 +89,19 @@ const holidayName = key => holidaysOf(+key.slice(0, 4))[key] || '';
    Primero se escapa todo el texto; luego se aplican solo estas marcas:
    # títulos · **negrita** · *cursiva* · ~~tachado~~ · `código` · - listas · 1. listas · - [ ] / - [x] · > cita · [texto](https://enlace) */
 function md(src) {
-  const inline = t => esc(t)
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
-    .replace(/~~([^~]+)~~/g, '<s>$1</s>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  const inline = t => {
+    // Los enlaces se apartan primero (así un * dentro de una dirección no se vuelve cursiva) y se devuelven al final
+    const keep = [], put = h => `\u0000${keep.push(h) - 1}\u0000`;
+    const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+    return esc(t)
+      .replace(/`([^`]+)`/g, (m, c) => put(`<code>${c}</code>`))
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, x, u) => put(a(u, x)))
+      .replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)\]]/g, u => put(a(u, u)))           // direcciones sueltas también son enlaces
+      .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')                                // admite *cursiva* dentro de la negrita
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
+      .replace(/~~([^~]+)~~/g, '<s>$1</s>')
+      .replace(/\u0000(\d+)\u0000/g, (m, i) => keep[+i]);
+  };
   let html = '', list = null, para = [];
   const endPara = () => { if (para.length) { html += `<p>${para.map(inline).join('<br>')}</p>`; para = []; } };
   const endList = () => { if (list) { html += `</${list}>`; list = null; } };

@@ -55,48 +55,25 @@ function renderCalendar() {
   $('#calDay').innerHTML = detailHtml(ui.active);
 }
 
-function renderAlerts() {
-  const k = ui.active, rel = D.rel(k);
-  const here = Cal.birthdaysOn(k);
-  const up = [];
-  for (let i = 1; i <= 7; i++) {
-    const kk = D.add(k, i);
-    Cal.birthdaysOn(kk).forEach(x => up.push({ ...x, i, key: kk }));
-  }
-  let html = '';
-  if (here.length) {
-    const one = x => kindOf(x.b) === 'birthday'
-      ? `${esc(dateName(x.b))}${x.age ? ` cumple ${x.age} años` : ' está de cumpleaños'}`
-      : `${kindIcon(x.b)} ${esc(dateName(x.b))}${x.age ? ` (${yearsText(x.b, x.age, true)})` : ''}`;
-    html += `<div class="alert"><span class="em">${kindIcon(here[0].b)}</span><div><b>${rel ? rel + ': ' : ''}${here.map(one).join(' · ')}</b><div class="muted small">${cap(D.long(k))}</div></div></div>`;
-  }
-  if (up.length) {
-    html += `<div class="alert soft"><span class="em">🎈</span><div><b>Próximos 7 días</b><div class="small muted">${up.map(x => `${kindOf(x.b) === 'birthday' ? '' : kindIcon(x.b) + ' '}${esc(dateName(x.b))} — ${x.i === 1 ? 'al día siguiente' : 'en ' + x.i + ' días'} (${D.short(x.key)})${x.age ? ', ' + yearsText(x.b, x.age, false) : ''}`).join('<br>')}</div></div></div>`;
-  }
-  $('#bdayAlerts0').innerHTML = html;
-}
-
-/* Ventana con el detalle del día (se abre al tocar un día del calendario) */
+/* Detalle del día elegido (debajo del calendario): mismas secciones, nombres y orden que la vista Hoy */
 function detailHtml(k) {
   const info = Cal.dayInfo(k, ''), rel = D.rel(k);
-  let h = `<h2>${esc(cap(D.long(k)))}${rel ? `<span class="pill">${rel}</span>` : ''}${ui.tab === 'calendar' ? `<button class="btn btn-ghost btn-xs" data-action="go-today-view" data-key="${esc(k)}">Abrir en Hoy</button>` : ''}</h2>${holidayName(k) ? `<p class="hol-badge">🇨🇴 Festivo: ${esc(holidayName(k))}</p>` : ''}`;
+  let h = `<h2>${esc(cap(D.long(k)))}${rel ? `<span class="pill">${rel}</span>` : ''}${ui.tab === 'calendar' ? `<button class="btn btn-ghost btn-xs" data-action="go-today-view" data-key="${esc(k)}">Ver agenda del día</button>` : ''}</h2>${holidayName(k) ? `<p class="hol-badge">🇨🇴 Festivo: ${esc(holidayName(k))}</p>` : ''}`;
 
-  h += '<section><h3>Fechas importantes</h3>' + (info.bdays.length
-    ? `<ul class="mini-list">${info.bdays.map(x => `<li class="person-link" data-action="open-person" data-id="${esc(x.b.id)}" role="button" tabindex="0">${kindIcon(x.b)} <b>${esc(dateName(x.b))}</b>${x.age ? ` — ${yearsText(x.b, x.age, true)}` : ''}${x.b.category || x.b.tag ? ` <span class="bday-tags" style="display:inline-flex">${bdayTags(x.b)}</span>` : ''}</li>`).join('')}</ul>`
+  h += '<section><h3>Fechas</h3>' + (info.bdays.length
+    ? `<ul class="mini-list">${info.bdays.map(personLi).join('')}</ul>`
     : '<p class="empty-note">Sin fechas importantes este día.</p>') + '</section>';
 
-  h += `<section><h3>Tareas</h3>${info.tasks.length ? `<ul class="tasks">${info.tasks.map(t => taskRow(t, k)).join('')}</ul>` : '<p class="empty-note">Sin tareas para este día.</p>'}
+  h += `<section><h3>Tareas</h3>${info.tasks.length ? `<ul class="tasks">${info.tasks.slice().sort(taskOrder(k)).map(t => taskRow(t, k)).join('')}</ul>` : '<p class="empty-note">Sin tareas para este día.</p>'}
     <button class="btn btn-ghost" style="margin-top:8px" data-action="new-task" data-key="${esc(k)}">+ Nueva tarea</button></section>`;
 
   h += '<section><h3>Notas</h3>' + (info.notes.length
-    ? `<div class="mini-list">${info.notes.map(n => `<button class="note-item" data-action="open-note" data-key="${esc(k)}" data-id="${esc(n.id)}"><b>${n.type === 'list' ? '☑' : '📝'} ${esc(noteLabel(n))}</b></button>`).join('')}</div>`
-    : '<p class="empty-note">No hay notas escritas.</p>') +
+    ? `<div class="mini-list">${info.notes.map(n => noteChip(n, k)).join('')}</div>`
+    : '<p class="empty-note">No hay notas este día.</p>') +
     `<button class="btn btn-ghost" style="margin-top:8px" data-action="open-note" data-key="${esc(k)}">+ Nueva nota</button></section>`;
 
-  h += '<section><h3>Horario</h3>' + (info.sched.length
+  h += '<section><h3>Agenda</h3>' + (info.sched.length
     ? `<div class="mini-list">${info.sched.map(x => `<div class="s-line" style="--c:${x.s.color}"><span class="tm">${timeLabel(x.item)}</span><span>${esc(x.item.title)} <span class="muted small">· ${esc(x.s.name)}</span><div class="tags">${linkTags(x.s.id, x.item.id, k)}</div></span></div>`).join('')}</div>`
-    : '<p class="empty-note">Sin actividades programadas.</p>') + '</section>';
+    : '') + skippedHtml(k) + (info.sched.length || skippedHtml(k) ? '' : '<p class="empty-note">Sin actividades programadas.</p>') + '</section>';
   return h;
 }
-
-function renderSheet() { /* el detalle del día ahora vive debajo del calendario (#calDay) */ }

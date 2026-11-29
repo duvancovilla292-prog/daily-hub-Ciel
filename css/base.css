@@ -116,4 +116,7 @@ label { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; color
   .date-short { display: inline; }
 }
 /* Ayer/Hoy/Mañana solo donde importa el día: Hoy, Notas y Horario (y Tareas con "Solo la fecha activa") */
-body[data-tab="calendar"] .date-nav, body[data-tab="birthdays"] .date-nav, body[data-tab="tasks"]:not(.task-active-scope) .date-nav { display: none; }
+body[data-tab="calendar"] .date-nav, body[data-tab="birthdays"] .date-nav, body[data-tab="tasks"]:not(.task-active-scope) .date-nav, body[data-tab="notes"]:not(.note-active-scope) .date-nav { display: none; }
+
+/* En Fechas hay un buscador propio: el general se oculta para no tener dos */
+body[data-tab="birthdays"] .topbar > .search { visibility: hidden; }

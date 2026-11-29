@@ -104,7 +104,15 @@ const itemText = x => x.person && personName(x.person)
 /** Opciones "+ Agregar persona…" para listas y subtareas (solo personas). */
 const addPersonOptions = label => `<option value="">${label}</option>` + state.birthdays.filter(b => kindOf(b) === 'birthday')
   .sort((a, b) => norm(a.name).localeCompare(norm(b.name))).map(b => `<option value="${esc(b.id)}">${esc(dateName(b))}</option>`).join('');
-const isPet = b => !!state.birthdayCategories.find(c => c.id === b.category && c.pets);
+const isPet = b => !!state.birthdayCategories.find(c => c.id === b.category && (c.pets || /mascota/i.test(c.name))) || /mascota/i.test(b.relation || '');
+/** Tope de "días antes" según cada cuánto se repite la fecha (el mismo en la ficha, al guardar y al crear la tarea). */
+const remindMax = b => { const r = repeatOf(b); return r === 'weekly' ? 6 : r === 'monthly' ? 27 : 60; };
+/** Texto en el que se busca una persona o fecha (lo usan el buscador de Fechas y los buscadores para vincular). */
+const bdayFind = b => [b.name, dateName(b), b.nick, b.relation, catName(b.category), b.tag].filter(Boolean).join(' ');
+/** Id de la tarea automática de la próxima vez de una fecha. */
+const giftTaskId = b => { const nb = nextBday(b), r = repeatOf(b); return (r === 'yearly' ? `r${nb.date.getFullYear()}-${b.id}` : `r${nb.key.replace(/-/g, '')}-${b.id}`).slice(0, 64); };
+/** Fecha en que debe aparecer la tarea automática (los días antes elegidos, nunca antes de hoy). */
+const giftTaskDate = b => { const nb = nextBday(b), due = new Date(nb.date); due.setDate(due.getDate() - Math.min(b.remind || 7, remindMax(b))); return D.key(due < D.today() ? D.today() : due); };
 const nickOf = b => (b.nick || '').trim() || dateName(b).split(/\s+/)[0];
 /** Opciones para elegir persona o fecha (ordenadas por nombre). */
 function personOptions(current) {
@@ -122,7 +130,7 @@ function ensureGiftTasks() {
   state.birthdays.forEach(b => {
     if (!b.remind) return;
     const nb = nextBday(b), r = repeatOf(b), y = nb.date.getFullYear();
-    const days = r === 'weekly' ? Math.min(b.remind, 6) : r === 'monthly' ? Math.min(b.remind, 27) : b.remind;
+    const days = Math.min(b.remind, remindMax(b));
     const done = r === 'yearly' ? (b.giftYears || []).includes(y) : (b.giftDates || []).includes(nb.key);
     if (done || nb.left > (r === 'yearly' ? Math.max(30, days) : days)) return;
     const tid = (r === 'yearly' ? `r${y}-${b.id}` : `r${nb.key.replace(/-/g, '')}-${b.id}`).slice(0, 64);
@@ -187,6 +195,7 @@ function readBdayForm(f) {
   if (!Number.isInteger(day) || day < 1 || day > D.daysIn(2024, month)) return `${cap(MONTHS[month - 1])} no tiene ese día`;
   if (yr !== null && (!Number.isInteger(yr) || yr < 1900 || yr > 2100 || (kind === 'birthday' && yr > new Date().getFullYear()))) return 'Año inválido';
   if (repeat !== 'yearly' && yr === null) return 'Para que se repita cada mes o cada semana, escribe el año en que empezó';
+  if (kind === 'birthday' && yr !== null && D.key(new Date(yr, month - 1, Math.min(day, D.daysIn(yr, month)))) > D.todayKey()) return 'La fecha de nacimiento está en el futuro';
   if (yr !== null && day > D.daysIn(yr, month)) return `En ${yr} ${MONTHS[month - 1]} no tiene ese día`;
   const cat = String(fd.get('category') || '');
   return { kind, repeat, name, day, month, year: yr, category: catName(cat) ? cat : null, tag: String(fd.get('tag') || '').trim().slice(0, 30),
@@ -264,7 +273,7 @@ function personHtml(b) {
     })()}
     <div class="person-facts">
       ${nb.turns ? fact(isB ? (nb.left === 0 ? 'Cumple hoy' : 'Cumplirá') : (nb.left === 0 ? 'Hoy cumplen' : 'Cumplirán'), plural(nb.turns, isB ? 'año' : unit.one, isB ? 'años' : unit.many)) : ''}
-      ${isB && b.year && nb.turns && nb.left !== 0 ? fact('Edad', plural(nb.turns - 1, 'año', 'años')) : ''}
+      ${isB && b.year && nb.turns > 1 && nb.left !== 0 ? fact('Edad', plural(nb.turns - 1, 'año', 'años')) : ''}
       ${!isB ? fact('Se repite', unit.label) : ''}
       ${!isB && b.year ? fact('Desde', D.full(startKey(b))) : ''}
       ${isB ? fact('Signo', `${z.sym} ${z.name}`) : ''}
@@ -272,10 +281,10 @@ function personHtml(b) {
     </div>
     <div class="person-remind">
       <label class="inline-chk"><input type="checkbox" data-change="bday-remind" data-id="${esc(b.id)}" ${b.remind ? 'checked' : ''}> ${isB ? '🎁 Recordarme comprar regalo' : '📅 Recordarme con tiempo'}</label>
-      <label class="inline-chk days"><input type="number" min="1" max="${r === 'weekly' ? 6 : r === 'monthly' ? 27 : 60}" value="${Math.min(b.remind || (r === 'weekly' ? 1 : 7), r === 'weekly' ? 6 : 60)}" data-change="bday-remind-days" data-id="${esc(b.id)}" aria-label="Días antes"> días antes</label>
+      <label class="inline-chk days"><input type="number" min="1" max="${remindMax(b)}" value="${Math.min(b.remind || b.remindDays || (r === 'weekly' ? 1 : 7), remindMax(b))}" data-change="bday-remind-days" data-id="${esc(b.id)}" aria-label="Días antes"> días antes</label>
     </div>
     <div class="person-actions">
-      <button class="btn btn-primary" data-action="copy-msg" data-id="${esc(b.id)}">📋 Copiar mensaje</button>
+      ${isB ? `<button class="btn btn-primary" data-action="copy-msg" data-id="${esc(b.id)}">📋 Copiar mensaje</button>` : ""}
       <button class="btn btn-ghost" data-action="person-note" data-id="${esc(b.id)}">+ Nota</button>
       <button class="btn btn-ghost" data-action="edit-bday" data-id="${esc(b.id)}">${ICON_EDIT} Editar datos</button>
     </div>
@@ -320,12 +329,11 @@ function renderBirthdays() {
   const list = state.birthdays
     .filter(b => ui.bdayKind === 'all' || kindOf(b) === ui.bdayKind)
     .filter(b => ui.bdayCat === 'all' || (ui.bdayCat === 'none' ? !b.category : b.category === ui.bdayCat))
-    .filter(b => hit(b.name, q) || hit(catName(b.category), q) || hit(b.tag, q) || hit(b.relation || '', q) || hit(b.nick || '', q))
-    .filter(b => { const w = norm(ui.bdayQ || '').split(/\s+/).filter(Boolean); if (!w.length) return true; const t = norm([b.name, dateName(b), b.nick, b.relation, catName(b.category), b.tag].filter(Boolean).join(' ')); return w.every(x => t.includes(x)); })
-    .map(b => ({ b, ...nextBday(b) })).sort((a, b) => a.left - b.left);
+    .filter(b => { const w = norm(ui.bdayQ || '').split(/\s+/).filter(Boolean); if (!w.length) return true; const t = norm(bdayFind(b)); return w.every(x => t.includes(x)); })
+    .map(b => ({ b, ...nextBday(b) })).sort((a, b) => a.left - b.left || norm(dateName(a.b)).localeCompare(norm(dateName(b.b))));
 
   $('#bdayCount').textContent = list.length ? `(${list.length})` : '';
-  $('#bdayList').innerHTML = list.length ? list.map(bdayRow).join('') : `<p class="empty-note">${q || ui.bdayCat !== 'all' || ui.bdayKind !== 'all' ? 'Sin coincidencias.' : 'Aún no hay fechas guardadas.'}</p>`;
+  $('#bdayList').innerHTML = list.length ? list.map(bdayRow).join('') : `<p class="empty-note">${ui.bdayCat !== 'all' || ui.bdayKind !== 'all' ? 'Sin coincidencias.' : 'Aún no hay fechas guardadas.'}</p>`;
   if (ui.bdayQ && !list.length) $('#bdayList').innerHTML = `<p class="empty-note">Nadie coincide con “${esc(ui.bdayQ)}”.</p>`;
 }
 

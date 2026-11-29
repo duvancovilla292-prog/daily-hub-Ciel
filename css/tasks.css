@@ -1,8 +1,4 @@
 /* ===== tasks.css — tareas ===== */
-.stats { margin-top: 18px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.stat { background: var(--card2); border: 1px solid var(--line); border-radius: calc(var(--r2) + 1px); padding: 10px; text-align: center; }
-.stat b { display: block; font-size: 1.3rem; }
-.stat span { font-size: .7rem; color: var(--muted); }
 .progress { grid-column: 1 / -1; height: 8px; border-radius: var(--rp); background: var(--card2); overflow: hidden; border: 1px solid var(--line); }
 .progress i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .4s; }
 .group { margin-bottom: 18px; }

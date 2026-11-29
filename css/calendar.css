@@ -62,11 +62,7 @@ button.cal-cell:hover { background: color-mix(in srgb, var(--accent) 9%, transpa
 .note-chip b { color: var(--accent); margin-right: 4px; }
 
 /* Detalle del día (ventana) */
-.sheet { max-width: 580px; max-height: 88vh; overflow: auto; position: relative; }
 .sheet-x { position: absolute; top: 12px; right: 12px; }
-.sheet h2 { margin-bottom: 2px; padding-right: 44px; }
-.sheet section { margin-top: 16px; }
-.sheet h3 { color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: .72rem; letter-spacing: .06em; margin-bottom: 8px; }
 .pill { display: inline-block; font-size: .7rem; padding: 2px 8px; border-radius: var(--rp); background: var(--accent); color: var(--on-accent); font-weight: 700; margin-left: 6px; vertical-align: middle; }
 .mini-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .quick { display: flex; gap: 6px; margin-top: 8px; }
@@ -140,8 +136,6 @@ button.cal-cell:hover { background: color-mix(in srgb, var(--accent) 9%, transpa
 .bday-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .bday-head h2 { margin: 0; }
 .bday-head h2 small { font-size: .8rem; font-weight: 500; }
-.bday-controls { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; justify-content: flex-end; min-width: 0; }
-.bday-controls select { flex: 1 1 auto; min-width: 0; max-width: 260px; }
 .btn-compact { padding: 8px 14px; white-space: nowrap; flex: none; }
 
 /* Menú ⋮ */

@@ -192,7 +192,7 @@ function mergeIn(other) {
 /** Deja el navegador sin datos (conserva tema, tipografía y filtros). */
 function resetLocal() {
   clearTimeout(scratchTimer); pendingScratch = null;
-  ui.editor = newEditor(ui.active); ui.anchors = {}; ui.openForms.clear(); ui.sheet = false;
+  ui.editor = newEditor(ui.active); ui.anchors = {}; ui.openForms.clear();
   const empty = defaultState();
   empty.settings = state.settings;
   replaceState(empty);

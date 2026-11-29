@@ -1,5 +1,5 @@
 /* ===== fonts.css — tipografía personalizada Aetheri (Prueva-Regular) =====
-   Se activa/desactiva con el botón "Aa" de la barra superior, que pone la clase
+   Se activa/desactiva en Admin → 🎨 Apariencia → Tipografía, que pone la clase
    .aetheri-on en <html>. La fuente solo cubre letras, tildes y ¡¿!?; los números y
    la demás puntuación caen automáticamente a la tipografía normal. */
 @font-face {

@@ -9,17 +9,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
   <!-- ?v=… : al publicar cambios, sube este número en TODOS los archivos para que el navegador no use copias viejas -->
-  <link rel="stylesheet" href="css/fonts.css?v=20261129a">
-  <link rel="stylesheet" href="css/base.css?v=20261129a">
-  <link rel="stylesheet" href="css/layout.css?v=20261129a">
-  <link rel="stylesheet" href="css/calendar.css?v=20261129a">
-  <link rel="stylesheet" href="css/tasks.css?v=20261129a">
-  <link rel="stylesheet" href="css/notes.css?v=20261129a">
-  <link rel="stylesheet" href="css/schedule.css?v=20261129a">
-  <link rel="stylesheet" href="css/components.css?v=20261129a">
-  <link rel="stylesheet" href="css/admin.css?v=20261129a">
-  <link rel="stylesheet" href="css/today.css?v=20261129a">
-  <link rel="stylesheet" href="css/responsive.css?v=20261129a">
+  <link rel="stylesheet" href="css/fonts.css?v=20261129c">
+  <link rel="stylesheet" href="css/base.css?v=20261129c">
+  <link rel="stylesheet" href="css/layout.css?v=20261129c">
+  <link rel="stylesheet" href="css/calendar.css?v=20261129c">
+  <link rel="stylesheet" href="css/tasks.css?v=20261129c">
+  <link rel="stylesheet" href="css/notes.css?v=20261129c">
+  <link rel="stylesheet" href="css/schedule.css?v=20261129c">
+  <link rel="stylesheet" href="css/components.css?v=20261129c">
+  <link rel="stylesheet" href="css/admin.css?v=20261129c">
+  <link rel="stylesheet" href="css/today.css?v=20261129c">
+  <link rel="stylesheet" href="css/responsive.css?v=20261129c">
 </head>
 <body>
 <div class="app">
@@ -92,7 +92,6 @@
             </div>
           </div>
           <div class="admin-tools locked" id="adminTools">
-            <div class="lock-banner">🔒 Bloqueado · inicia sesión con Google para usar el panel</div>
             <div class="seg dash-tabs" id="dashTabs" role="tablist" aria-label="Secciones del panel">
               <button role="tab" data-action="dash-tab" data-v="summary" class="on">Resumen</button>
               <button role="tab" data-action="dash-tab" data-v="tasks">Tareas</button>
@@ -149,7 +148,6 @@
   </nav>
 
   <main>
-    <!-- ================= CALENDARIO ================= -->
     <!-- ================= HOY ================= -->
     <section id="view-today" class="view">
       <div id="bdayAlerts0"></div>
@@ -160,6 +158,7 @@
       </div>
     </section>
 
+    <!-- ================= CALENDARIO ================= -->
     <section id="view-calendar" class="view" hidden>
       <section class="card cal-card">
         <div class="cal-head">
@@ -225,7 +224,7 @@
         <section class="card editor-card">
           <div class="toolbar">
             <div class="seg" role="group" aria-label="Tipo de apunte">
-              <button data-action="notes-mode" data-v="day" id="modeDay" class="on">Nota abierta</button>
+              <button data-action="notes-mode" data-v="day" id="modeDay" class="on">Lectura</button>
               <button data-action="notes-mode" data-v="scratch" id="modeScratch">Bloc rápido</button>
             </div>
             <span id="saveStatus" class="save-status">Guardada</span>
@@ -300,6 +299,7 @@
         <option value="repeat">Se repite con la actividad vinculada</option>
       </select>
     </label>
+    <p class="muted small mode-help" hidden></p>
     <div class="row2">
       <label><span class="lbl-date">Fecha</span> <input type="date" name="date" id="taskDate" required></label>
       <label>Hora <input type="time" name="time" aria-label="Hora (opcional)"></label>
@@ -317,7 +317,6 @@
     </div>
     <div class="field"><span class="lbl">Personas o fechas</span><div class="picker" id="taskPersons" data-picker="persons" data-name="persons"></div></div>
     <div class="field"><span class="lbl">Notas vinculadas</span><div class="picker" id="taskNotes" data-picker="notes" data-name="notes"></div></div>
-    <p class="muted small mode-help" hidden></p>
     <details class="more-opts">
       <summary>Etiquetas y subtareas</summary>
       <div class="stack">
@@ -415,22 +414,22 @@
 <div id="toasts" aria-live="polite"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 
-<script src="js/core/utils.js?v=20261129a"></script>
-<script src="js/core/storage.js?v=20261129a"></script>
-<script src="js/core/state.js?v=20261129a"></script>
-<script src="js/core/calendar-engine.js?v=20261129a"></script>
-<script src="js/ui/feedback.js?v=20261129a"></script>
-<script src="js/ui/header.js?v=20261129a"></script>
-<script src="js/views/today.js?v=20261129a"></script>
-<script src="js/views/calendar.js?v=20261129a"></script>
-<script src="js/views/birthdays.js?v=20261129a"></script>
-<script src="js/views/tasks.js?v=20261129a"></script>
-<script src="js/views/notes.js?v=20261129a"></script>
-<script src="js/views/schedule.js?v=20261129a"></script>
-<script src="js/ui/router.js?v=20261129a"></script>
-<script src="js/ui/actions.js?v=20261129a"></script>
-<script src="js/ui/events.js?v=20261129a"></script>
-<script src="js/main.js?v=20261129a"></script>
-<script type="module" src="js/core/cloud.js?v=20261129a"></script>
+<script src="js/core/utils.js?v=20261129c"></script>
+<script src="js/core/storage.js?v=20261129c"></script>
+<script src="js/core/state.js?v=20261129c"></script>
+<script src="js/core/calendar-engine.js?v=20261129c"></script>
+<script src="js/ui/feedback.js?v=20261129c"></script>
+<script src="js/ui/header.js?v=20261129c"></script>
+<script src="js/views/today.js?v=20261129c"></script>
+<script src="js/views/calendar.js?v=20261129c"></script>
+<script src="js/views/birthdays.js?v=20261129c"></script>
+<script src="js/views/tasks.js?v=20261129c"></script>
+<script src="js/views/notes.js?v=20261129c"></script>
+<script src="js/views/schedule.js?v=20261129c"></script>
+<script src="js/ui/router.js?v=20261129c"></script>
+<script src="js/ui/actions.js?v=20261129c"></script>
+<script src="js/ui/events.js?v=20261129c"></script>
+<script src="js/main.js?v=20261129c"></script>
+<script type="module" src="js/core/cloud.js?v=20261129c"></script>
 </body>
 </html>

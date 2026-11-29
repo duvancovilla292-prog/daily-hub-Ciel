@@ -23,7 +23,6 @@ function renderHeader() {
 /* Panel de administrador (ventana emergente): se abre con el botón Admin, bloqueado hasta iniciar sesión */
 function renderAdmin() {
   $('#adminPanel').hidden = !ui.adminOpen;
-  document.body.classList.toggle('no-scroll', ui.adminOpen);
   const btn = $('#adminBtn');
   btn.classList.toggle('unlocked', ui.admin);
   $('#adminLockIcon').hidden = ui.admin;

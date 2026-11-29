@@ -8,18 +8,13 @@
 .cloud-btn[data-status="offline"] .cloud-dot { background: var(--task); }
 .cloud-btn[data-status="error"] .cloud-dot, .cloud-btn[data-status="unavailable"] .cloud-dot { background: var(--danger); }
 @keyframes pulse { to { opacity: .35; } }
-.fontbtn { font-weight: 700; font-size: .95rem; }
-.fontbtn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
 
 .admin-modal { max-width: 820px; max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; position: relative; }
-body.no-scroll { overflow: hidden; }
 .admin-grid { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 22px; }
 .admin-access h2 { margin-bottom: 12px; }
 .admin-tools { display: flex; flex-direction: column; gap: 14px; }
 .lock-banner { display: none; font-size: .85rem; color: var(--task); background: color-mix(in srgb, var(--task) 14%, transparent); border: 1px solid color-mix(in srgb, var(--task) 40%, transparent); padding: 8px 12px; border-radius: calc(var(--r2) - 2px); }
-.admin-tools.locked .lock-banner { display: block; }
-.admin-tools.locked .dash { opacity: .5; filter: saturate(.3); }
 .dash { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; transition: opacity .3s; }
 .tile { background: var(--card2); border: 1px solid var(--line); border-radius: calc(var(--r2) + 2px); padding: 12px; display: flex; flex-direction: column; gap: 2px; }
 .tile b { font-size: 1.8rem; line-height: 1.1; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -59,8 +54,6 @@ body.no-scroll { overflow: hidden; }
 .cat-row .muted { flex: 1; min-width: 0; }
 .cat-row .icon-btn, .bday-row .icon-btn { width: 30px; height: 30px; border: 0; background: transparent; flex: none; }
 .cat-row .icon-btn.del:hover, .bday-row .icon-btn.del:hover { color: var(--danger); }
-.cat-admin .quick input { flex: 1; min-width: 0; }
-.admin-tools.locked .cat-admin { opacity: .5; }
 
 /* ===== Pestaña Apariencia ===== */
 .look { display: flex; flex-direction: column; gap: 16px; }

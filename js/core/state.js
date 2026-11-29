@@ -18,7 +18,6 @@ const ui = {
   today: D.key(t0),
   active: D.key(t0),
   cal: { y: t0.getFullYear(), m: t0.getMonth() },     // mes visible del calendario
-  sheet: false,                                       // ventana de detalle del día
   query: '', queryRaw: '',
   taskStatus: 'all', taskScope: 'all',
   notesMode: 'day', noteScope: 'all',
