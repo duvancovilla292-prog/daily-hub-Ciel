@@ -18,6 +18,7 @@ function renderHeader() {
   badge.hidden = !pending;
   badge.textContent = pending > 99 ? '99+' : pending;
   $('#taskDate').value = $('#taskDate').value || ui.active;
+  if (typeof renderBell === 'function') renderBell();
   renderAdmin();
 }
 

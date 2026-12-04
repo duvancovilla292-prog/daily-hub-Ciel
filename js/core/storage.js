@@ -27,6 +27,7 @@ const defaultState = () => ({
   schedules: [],        // { id, name, type, color, startDate, endDate, weekdays:[0-6], hourStart, hourEnd, skipHolidays, skipDates:[], items:[{id,title,start,end,days,day}] }
   scratchpad: '',
   msgTemplate: '',
+  seen: [],             // notificaciones ya vistas: "t:<id>@2026-12-05" (se sincroniza)
   settings: { theme: 'dark', filters: [...TYPES], font: 'normal', look: defaultLook(), calHide: [] }   // look: apariencia (se sincroniza)
 });
 
@@ -190,7 +191,10 @@ const Store = {
     });
 
     out.scratchpad = typeof raw.scratchpad === 'string' ? raw.scratchpad : '';
-    out.msgTemplate = typeof raw.msgTemplate === 'string' ? raw.msgTemplate.slice(0, 600) : '';     // plantilla del mensaje de cumpleaños
+    out.msgTemplate = typeof raw.msgTemplate === 'string' ? raw.msgTemplate.slice(0, 600) : '';
+    // Avisos vistos: solo los de ayer en adelante (los demás ya no aparecen), máximo 400
+    { const from = D.add(D.todayKey(), -1);
+      out.seen = Array.isArray(raw.seen) ? [...new Set(raw.seen.filter(x => typeof x === 'string' && x.length <= 140 && /@\d{4}-\d{2}-\d{2}$/.test(x) && x.slice(-10) >= from))].slice(-400) : []; }     // plantilla del mensaje de cumpleaños
 
     if (raw.settings && typeof raw.settings === 'object') {
       if (raw.settings.theme === 'light' || raw.settings.theme === 'dark') out.settings.theme = raw.settings.theme;

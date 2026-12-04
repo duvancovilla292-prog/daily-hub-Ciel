@@ -47,6 +47,7 @@
   .admin-btn > span { display: none; }
   .admin-btn { padding: 0; width: 36px; height: 36px; justify-content: center; }
   .actions .search-toggle { display: inline-grid; }
+  .actions { gap: 5px; }
   .search-toggle.on { color: var(--accent); border-color: var(--accent); }
   body:not(.search-open) .topbar > .search { display: none; }
   body[data-tab="birthdays"] .actions .search-toggle { display: none; }
@@ -67,6 +68,9 @@
   .bday-bar select { flex: 1 1 0; }
 }
 /* Pantallas táctiles: todo lo que se toca mide al menos ~36–40 px (sin cambiar cómo se ve) */
+@media (max-width: 370px) {
+  .brand h1 { display: none; }               /* en pantallas muy angostas cabe el logo y los botones */
+}
 @media (pointer: coarse) {
   label.check { position: relative; }
   label.check::after { content: ""; position: absolute; inset: -9px; }      /* la casilla se ve igual, pero se toca más fácil */
