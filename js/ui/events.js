@@ -22,7 +22,13 @@ const changes = {
   'toggle-sub': el => {
     const t = state.tasks.find(x => x.id === el.dataset.id); if (!t) return;
     const s = t.subtasks.find(x => x.id === el.dataset.sub); if (!s) return;
-    s.done = el.checked; commit(); render();
+    if (t.mode === 'repeat') {                                      // en las que se repiten, solo para ese día
+      const key = el.dataset.key; if (!D.isValidKey(key)) return;
+      const day = new Set((t.subDone = t.subDone || {})[key] || []);
+      if (el.checked) day.add(s.id); else day.delete(s.id);
+      if (day.size) t.subDone[key] = [...day]; else delete t.subDone[key];
+    } else s.done = el.checked;
+    commit(); render();
   },
   'sched-holidays': el => {
     const s = state.schedules.find(x => x.id === el.dataset.id); if (!s) return;
@@ -198,11 +204,12 @@ const forms = {
       if (both(t.mode) !== both(data.mode)) { t.completed = false; t.doneAt = ''; }   // cambiar entre "se repite" y de un día no la completa sola
       if (data.mode !== 'repeat') t.doneDates = [];
       Object.assign(t, data, { subtasks: mergeSubtasks(t.subtasks || [], subTexts) });
+      if (t.mode === 'repeat') t.subtasks.forEach(x => { x.done = false; }); else t.subDone = {};
       delete f.dataset.edit;
       commit(); render(); toast('Tarea actualizada', 'ok');
       return true;
     }
-    state.tasks.push({ id: uid(), ...data, subtasks: mergeSubtasks([], subTexts), completed: false, doneDates: [] });
+    state.tasks.push({ id: uid(), ...data, subtasks: mergeSubtasks([], subTexts), completed: false, doneDates: [], subDone: {} });
     commit();
     ['title', 'link', 'due', 'time', 'tags', 'subtasks'].forEach(n => { f.elements[n].value = ''; });
     f.elements.mode.value = 'once'; syncTaskForm(f);

@@ -318,7 +318,7 @@ function restoreMissing(old, cur) {
   const relink = (x, o) => {
     if (!o) return;
     ['persons', 'notes'].forEach(f => { (o[f] || []).forEach(id => { if (back.has(id) && !(x[f] || []).includes(id)) x[f] = [...(x[f] || []), id]; }); });
-    if (o.link && !x.link && (back.has(o.link.sid) || back.has(o.link.iid))) { x.link = clone(o.link); if (o.mode === 'repeat') { x.mode = 'repeat'; x.due = o.due; x.doneDates = o.doneDates.slice(); x.date = o.date; x.completed = o.completed; } }
+    if (o.link && !x.link && (back.has(o.link.sid) || back.has(o.link.iid))) { x.link = clone(o.link); if (o.mode === 'repeat') { x.mode = 'repeat'; x.due = o.due; x.doneDates = o.doneDates.slice(); x.subDone = clone(o.subDone || {}); x.date = o.date; x.completed = o.completed; } }
     if (o.category && !x.category && back.has(o.category)) x.category = o.category;
   };
   out.tasks.forEach(t => relink(t, old.tasks.find(o => o.id === t.id)));

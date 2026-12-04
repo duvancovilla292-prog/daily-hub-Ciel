@@ -11,6 +11,15 @@ const WD_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'
 const PRIO = { low: { label: 'Baja', rank: 0 }, medium: { label: 'Media', rank: 1 }, high: { label: 'Alta', rank: 2 } };
 const SCHED_TYPES = { daily: 'Diario', weekly: 'Semanal', monthly: 'Mensual' };
 const SCHED_COLORS = ['#38bdf8', '#a855f7', '#34d399', '#f59e0b', '#f472b6', '#f87171'];
+/** Círculo de color más parecido (para las listas desplegables, que no muestran colores). */
+function colorEmoji(hex) {
+  const n = parseInt(String(hex || '').slice(1), 16); if (isNaN(n)) return '⚪';
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  const opts = [['🔴', 239, 68, 68], ['🟠', 249, 115, 22], ['🟡', 234, 179, 8], ['🟢', 34, 197, 94], ['🔵', 59, 130, 246], ['🟣', 168, 85, 247], ['🟤', 146, 64, 14], ['⚫', 30, 30, 30], ['⚪', 240, 240, 240]];
+  const special = { '#38bdf8': '🔵', '#a855f7': '🟣', '#34d399': '🟢', '#f59e0b': '🟠', '#f472b6': '🩷', '#f87171': '🔴' };
+  if (special[String(hex).toLowerCase()]) return special[String(hex).toLowerCase()];
+  return opts.reduce((best, o) => { const d = (o[1] - r) ** 2 + (o[2] - g) ** 2 + (o[3] - b) ** 2; return d < best[1] ? [o[0], d] : best; }, ['⚪', Infinity])[0];
+}
 const ICON_X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 const ICON_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>';

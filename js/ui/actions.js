@@ -108,6 +108,11 @@ const actions = {
 
   'cal-nav': el => { const d = new Date(ui.cal.y, ui.cal.m + +el.dataset.d, 1); ui.cal = { y: d.getFullYear(), m: d.getMonth() }; renderCalendar(); },
   'cal-today': () => { const n = D.today(); ui.cal = { y: n.getFullYear(), m: n.getMonth() }; renderCalendar(); },
+  'cal-sched': el => {          // leyenda: ocultar o mostrar un horario en el calendario
+    const hide = new Set(state.settings.calHide || []), id = el.dataset.id;
+    if (hide.has(id)) hide.delete(id); else hide.add(id);
+    state.settings.calHide = [...hide]; commit(); renderCalendar();
+  },
   'filter-all': () => { state.settings.filters = [...TYPES]; commit(); renderCalendar(); },
   'toggle-filter': el => {
     const t = el.dataset.type, f = activeFilters();

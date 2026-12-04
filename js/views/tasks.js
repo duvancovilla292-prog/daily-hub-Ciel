@@ -7,14 +7,14 @@ function taskRow(t, key) {
   const k = key || t.date, done = doneOn(t, k), lk = linkLabel(t.link), meta = taskMeta(t);
   return `<li class="task ${done ? 'done' : ''}" data-id="${esc(t.id)}">
     <label class="check"><input type="checkbox" data-change="toggle-task" data-id="${esc(t.id)}" data-key="${esc(k)}" ${done ? 'checked' : ''} aria-label="${t.mode === 'repeat' ? 'Hecha este día' : 'Completar'}"><span class="box"></span></label>
-    <span class="t-title"><span class="t-name">${esc(t.title)}</span>${taskInfo(t)}${meta ? `<small class="t-meta">${esc(meta)}</small>` : ''}${subList(t)}${moveBtns(t)}</span>
+    <span class="t-title"><span class="t-name">${esc(t.title)}</span>${taskInfo(t, k)}${meta ? `<small class="t-meta">${esc(meta)}</small>` : ''}${subList(t, k)}${moveBtns(t)}</span>
     ${taskActs(t, lk)}
   </li>`;
 }
 const noteById = id => { for (const [k, a] of Object.entries(state.notes)) { const n = a.find(x => x.id === id); if (n) return [k, n]; } return null; };
 /** Hora, etiquetas, vínculos y avance de subtareas (el botón despliega la lista). */
-function taskInfo(t) {
-  const parts = [];
+function taskInfo(t, key) {
+  const parts = [], sk = subKey(t, key);
   const tags = t.tags || [], subs = t.subtasks || [];
   if (t.time) parts.push(`<span class="t-time">⏰ ${fmtT(t.time)}</span>`);
   if (dueSoon(t)) parts.push(`<span class="t-due">⏳ ${dueLabel(t)}</span>`);
@@ -22,14 +22,17 @@ function taskInfo(t) {
   (t.notes || []).forEach(id => { const f = noteById(id); if (f) parts.push(`<button class="t-note" data-action="open-note" data-key="${esc(f[0])}" data-id="${esc(id)}" title="Abrir la nota">📝 ${esc(noteLabel(f[1]))}</button>`); });
   tags.forEach(g => parts.push(`<span class="t-tag">#${esc(g)}</span>`));
   if (subs.length) {
-    const d = subs.filter(x => x.done).length;
+    const d = subs.filter(x => subDoneOn(t, x, sk)).length;
     parts.push(`<button class="t-subs ${d === subs.length ? 'all' : ''}" data-action="toggle-subs" data-id="${esc(t.id)}" aria-expanded="${ui.openSubs.has(t.id)}" title="Subtareas">☑ ${d}/${subs.length}</button>`);
   }
   return parts.length ? `<span class="t-info">${parts.join('')}</span>` : '';
 }
-const subList = t => (t.subtasks || []).length && ui.openSubs.has(t.id)
-  ? `<ul class="t-sublist">${t.subtasks.map(x => `<li class="${x.done ? 'done' : ''}"><label class="check"><input type="checkbox" data-change="toggle-sub" data-id="${esc(t.id)}" data-sub="${esc(x.id)}" ${x.done ? 'checked' : ''} aria-label="Subtarea hecha"><span class="box"></span></label><span>${itemText(x)}</span></li>`).join('')}</ul>`
-  : '';
+function subList(t, key) {
+  if (!(t.subtasks || []).length || !ui.openSubs.has(t.id)) return '';
+  const sk = subKey(t, key), off = t.mode === 'repeat' && !sk;     // repetida que hoy no toca: solo se listan
+  const note = t.mode !== 'repeat' ? '' : `<li class="sub-note muted small">${off ? 'Hoy no le toca: se marcan el día que se repite' : `Se marcan cada día · ${sk === ui.today ? 'hoy' : D.short(sk)}`}</li>`;
+  return `<ul class="t-sublist">${note}${t.subtasks.map(x => { const d = subDoneOn(t, x, sk); return `<li class="${d ? 'done' : ''}"><label class="check"><input type="checkbox" data-change="toggle-sub" data-id="${esc(t.id)}" data-sub="${esc(x.id)}" ${sk ? `data-key="${esc(sk)}"` : ''} ${d ? 'checked' : ''} ${off ? 'disabled' : ''} aria-label="Subtarea hecha"><span class="box"></span></label><span>${itemText(x)}</span></li>`; }).join('')}</ul>`;
+}
 /** Atrasadas: mover a hoy o a mañana (en las de periodo se mueve la fecha límite). */
 const moveBtns = t => t.mode !== 'repeat' && isOverdue(t)
   ? `<span class="t-move"><span class="late-lbl">Atrasada</span><button class="btn btn-ghost btn-xs" data-action="move-task" data-id="${esc(t.id)}" data-to="0">→ Hoy</button><button class="btn btn-ghost btn-xs" data-action="move-task" data-id="${esc(t.id)}" data-to="1">→ Mañana</button></span>`

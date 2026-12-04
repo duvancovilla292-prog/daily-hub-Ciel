@@ -95,7 +95,7 @@ function renderDash() {
       value: tasks.filter(t => t.doneAt && D.key(new Date(t.doneAt)) === k).length + tasks.filter(t => t.mode === 'repeat' && t.doneDates.includes(k)).length
     }));
     const tagCount = {}; tasks.forEach(t => (t.tags || []).forEach(g => { tagCount[g] = (tagCount[g] || 0) + 1; }));
-    const subs = tasks.flatMap(t => t.subtasks || []);
+    const subs = tasks.flatMap(t => (t.subtasks || []).map(x => ({ done: subDoneOn(t, x, subKey(t)) })));
     h += `<div class="dash">${dTile(tasks.length, 'Tareas', `${st.pending} pendientes · ${done} hechas`)}${dTile(st.overdue, 'Atrasadas', st.overdue ? 'incluye repetidas no cumplidas' : 'todo al día', st.overdue ? 'warn' : '')}
       ${dTile(soon, 'Por vencer', 'alta prioridad, menos de 48 h', soon ? 'warn' : '')}${dTile(pctOf(done, tasks.length) + '%', 'Completadas', `${done} de ${tasks.length}`)}
       ${dTile(tasks.filter(t => t.time).length, 'Con hora', 'aparecen en la agenda de Hoy')}${dTile(subs.length ? `${subs.filter(x => x.done).length}/${subs.length}` : 0, 'Subtareas', 'hechas / total')}</div>

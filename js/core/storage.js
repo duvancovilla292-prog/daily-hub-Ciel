@@ -20,14 +20,14 @@ function normLook(l) {
 
 const defaultState = () => ({
   meta: { version: '1.5', lastUpdated: new Date().toISOString() },
-  tasks: [],            // { id, title, date, time, completed, doneAt, priority, link:{sid,iid}|null, mode:'once'|'span'|'repeat', due, doneDates, tags, subtasks, persons:[ids], notes:[ids] }
+  tasks: [],            // { id, title, date, time, completed, doneAt, priority, link:{sid,iid}|null, mode:'once'|'span'|'repeat', due, doneDates, subDone:{día:[ids]}, tags, subtasks, persons:[ids], notes:[ids] }
   notes: {},            // { "YYYY-MM-DD": [ { id, title, type:'text'|'list', content, items:[{id,text,done}], link, updatedAt } ] }
   birthdays: [],         // fechas importantes: { id, kind:'birthday'|'event', repeat:'yearly'|'monthly'|'weekly', name, month, day, year|null, category, tag, nick, relation, remind, giftYears, giftDates }
   birthdayCategories: [],   // { id, name } — las crea el administrador
   schedules: [],        // { id, name, type, color, startDate, endDate, weekdays:[0-6], hourStart, hourEnd, skipHolidays, skipDates:[], items:[{id,title,start,end,days,day}] }
   scratchpad: '',
   msgTemplate: '',
-  settings: { theme: 'dark', filters: [...TYPES], font: 'normal', look: defaultLook() }   // look: apariencia (se sincroniza)
+  settings: { theme: 'dark', filters: [...TYPES], font: 'normal', look: defaultLook(), calHide: [] }   // look: apariencia (se sincroniza)
 });
 
 /* Los ids solo pueden tener letras, números, "_" y "-": se usan en atributos HTML y como nombre de documento en la nube */
@@ -90,7 +90,17 @@ const Store = {
       const doneDates = mode === 'repeat' && Array.isArray(t.doneDates) ? [...new Set(t.doneDates.filter(D.isValidKey))].sort() : [];
       const subtasks = (Array.isArray(t.subtasks) ? t.subtasks : []).filter(x => x && typeof x.text === 'string' && x.text.trim()).slice(0, 30)
         .map(x => ({ id: cid(x.id), text: x.text.trim().slice(0, 100), done: !!x.done, person: validId(x.person) ? x.person : '' }));
-      out.tasks.push({ id: cid(t.id), title: t.title.trim(), date: t.date, completed: !!t.completed, priority: PRIO[t.priority] ? t.priority : 'medium', link: normLink(t.link), mode, due: mode === 'once' ? '' : due, doneDates,
+      // Repetidas: qué subtareas se hicieron cada día ({ "2026-12-04": [ids] }); se guardan los últimos 120 días con marcas
+      const subIds = new Set(subtasks.map(x => x.id)), subDone = {};
+      if (mode === 'repeat') {
+        if (t.subDone && typeof t.subDone === 'object' && !Array.isArray(t.subDone))
+          Object.keys(t.subDone).filter(D.isValidKey).sort().slice(-120).forEach(k => {
+            const ids = Array.isArray(t.subDone[k]) ? [...new Set(t.subDone[k].filter(id => subIds.has(id)))] : [];
+            if (ids.length) subDone[k] = ids;
+          });
+        subtasks.forEach(x => { x.done = false; });      // la marca "de una vez" no aplica (antes se quedaba pegada todos los días)
+      }
+      out.tasks.push({ id: cid(t.id), title: t.title.trim(), date: t.date, completed: !!t.completed, priority: PRIO[t.priority] ? t.priority : 'medium', link: normLink(t.link), mode, due: mode === 'once' ? '' : due, doneDates, subDone,
         time: TIME_RE.test(t.time || '') ? t.time : '', tags: parseTags(t.tags), subtasks,
         persons: idList(t.persons, t.person),          // personas o fechas vinculadas (varias)
         notes: idList(t.notes),                         // notas vinculadas (varias)
@@ -190,6 +200,7 @@ const Store = {
         const f = raw.settings.filters.filter(x => TYPES.includes(x));
         if (f.length) out.settings.filters = f;
       }
+      if (Array.isArray(raw.settings.calHide)) out.settings.calHide = [...new Set(raw.settings.calHide.filter(x => typeof x === 'string' && x.length <= 64))];
     }
 
     // Quita vínculos que apunten a actividades que no existen (salvo en la sincronización, donde pueden llegar después)

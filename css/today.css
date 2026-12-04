@@ -28,6 +28,8 @@
 .t-sublist { list-style: none; margin: 6px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .t-sublist li { display: flex; align-items: center; gap: 8px; font-size: .82rem; }
 .t-sublist li .box { width: 18px; height: 18px; }
+.t-sublist li.sub-note { font-size: .72rem; }
+.t-sublist input:disabled + .box { opacity: .45; }
 .t-sublist li.done span:last-child { text-decoration: line-through; color: var(--muted); }
 .task.done .t-sublist, .task.done .t-info { opacity: .8; }
 .t-move { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; }

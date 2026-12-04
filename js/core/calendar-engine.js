@@ -84,16 +84,27 @@ function itemWhen(s, it) {
 }
 function linkOptions() {
   const arr = [];
-  state.schedules.forEach(s => s.items.forEach(it => arr.push({ value: s.id + '|' + it.id, label: `${s.name} · ${it.title} (${itemWhen(s, it)})` })));
+  state.schedules.forEach(s => s.items.slice().sort(byStart).forEach(it => arr.push({ value: s.id + '|' + it.id, label: `${s.name} · ${it.title} (${itemWhen(s, it)})`, s, it })));
   return arr;
 }
+/** Lista para vincular: cada horario es un grupo (con su color y tipo) y debajo se ve a cuál quedó vinculada. */
 function fillLinkSelect(sel, current) {
-  const opts = linkOptions(), sig = opts.map(o => o.value + o.label).join('\n');
+  const opts = linkOptions(), sig = opts.map(o => o.value + o.label + o.s.color).join('\n');
   if (sel.dataset.sig !== sig) {
-    sel.innerHTML = '<option value="">Sin vincular</option>' + opts.map(o => `<option value="${o.value}">${esc(o.label)}</option>`).join('');
+    sel.innerHTML = '<option value="">Sin vincular</option>' + state.schedules.filter(s => s.items.length).map(s =>
+      `<optgroup label="${esc(`${colorEmoji(s.color)} ${s.name} · ${SCHED_TYPES[s.type]}`)}">${opts.filter(o => o.s === s).map(o => `<option value="${o.value}">${esc(`${o.it.title} · ${itemWhen(s, o.it)}`)}</option>`).join('')}</optgroup>`).join('');
     sel.dataset.sig = sig;
   }
   if (current !== undefined) sel.value = current || '';
+  if (!sel.dataset.prev) { sel.dataset.prev = '1'; sel.addEventListener('change', () => linkPreview(sel)); }
+  linkPreview(sel);
+}
+function linkPreview(sel) {
+  let p = sel.parentElement.querySelector('.link-preview');
+  if (!p) { p = document.createElement('span'); p.className = 'link-preview'; sel.insertAdjacentElement('afterend', p); }
+  const o = linkOptions().find(x => x.value === sel.value);
+  p.hidden = !o;
+  if (o) { p.style.setProperty('--c', o.s.color); p.innerHTML = `<i class="dot"></i><b>${esc(o.s.name)}</b> · ${esc(o.it.title)} <span class="muted">· ${esc(itemWhen(o.s, o.it))}</span>`; }
 }
 function linkedOn(sid, key, iid) {
   const m = l => l && l.sid === sid && (!iid || l.iid === iid);
@@ -121,7 +132,9 @@ function cleanLinks(sid, iid) {
       const end = repeatEnd(t), today = D.todayKey();
       if (t.doneDates.length) { t.date = t.doneDates[t.doneDates.length - 1]; t.completed = true; t.doneAt = t.doneAt || new Date().toISOString(); }
       else { t.date = end && end < today ? end : (t.date > today ? t.date : today); t.completed = false; }
-      t.mode = 'once'; t.due = ''; t.doneDates = [];
+      const last = t.subDone && t.subDone[t.date];          // las subtareas quedan como estaban ese día
+      (t.subtasks || []).forEach(x => { x.done = t.completed && !!last && last.includes(x.id); });
+      t.mode = 'once'; t.due = ''; t.doneDates = []; t.subDone = {};
     }
     t.link = null;
   });
@@ -152,6 +165,10 @@ function taskOn(t, key) {
 }
 /** ¿Está hecha ese día? (las que se repiten se marcan día por día) */
 const doneOn = (t, key) => t.mode === 'repeat' ? t.doneDates.includes(key) : t.completed;
+/** Subtareas: en las que se repiten se marcan por día (cada día empiezan sin marcar); en las demás, una sola vez.
+    `key` = día que se muestra; sin día, las repetidas usan hoy si les toca (si no, no se pueden marcar). */
+const subKey = (t, key) => t.mode !== 'repeat' ? null : key || (taskOn(t, ui.today) ? ui.today : '');
+const subDoneOn = (t, x, key) => t.mode === 'repeat' ? !!key && ((t.subDone || {})[key] || []).includes(x.id) : !!x.done;
 
 /** Estado general: 'done' | 'pending' | 'missed' (se repetía, ya terminó y no se hizo ningún día). */
 function taskStatus(t) {

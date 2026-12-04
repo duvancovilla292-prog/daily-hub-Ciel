@@ -12,6 +12,12 @@ function renderCalendar() {
     `<button class="chip ${allOn ? 'on' : ''}" data-action="filter-all">Todo</button>` +
     TYPES.map(k => `<button class="chip ${!allOn && f.has(k) ? 'on' : ''}" data-action="toggle-filter" data-type="${k}" aria-pressed="${!allOn && f.has(k)}">${TYPE_LABEL[k]}</button>`).join('');
 
+  // Leyenda de horarios: cada uno con su color; tocarlo lo oculta o lo muestra en el calendario
+  const hide = new Set(state.settings.calHide || []), withItems = state.schedules.filter(s => s.items.length);
+  const leg = $('#calSchedLegend');
+  leg.hidden = !f.has('schedules') || !withItems.length;
+  leg.innerHTML = withItems.map(s => `<button class="chip sched-chip ${hide.has(s.id) ? 'off' : 'on'}" style="--c:${s.color}" data-action="cal-sched" data-id="${esc(s.id)}" aria-pressed="${!hide.has(s.id)}" title="${hide.has(s.id) ? 'Mostrar' : 'Ocultar'} en el calendario"><i class="dot"></i>${esc(s.name)}</button>`).join('');
+
   $('#calDows').innerHTML = WD_LONG.map((n, i) => `<div class="cal-dow"><span class="l">${n}</span><span class="s">${WD_SHORT[i].toLowerCase()}</span></div>`).join('');
 
   let html = '', matchDays = 0;
@@ -33,9 +39,10 @@ function renderCalendar() {
       dots.push('<i class="d n"></i>');
       info.notes.forEach(n => chips.push({ c: 'n', txt: '📝 ' + noteLabel(n) }));
     }
-    if (f.has('schedules') && info.sched.length) {
-      dots.push('<i class="d s"></i>');
-      info.sched.forEach(x => chips.push({ c: 's', style: `--c:${x.s.color}`, txt: (x.item.start ? fmtT(x.item.start) + ' ' : '') + x.item.title }));
+    const sched = info.sched.filter(x => !hide.has(x.s.id));
+    if (f.has('schedules') && sched.length) {
+      [...new Set(sched.map(x => x.s))].forEach(s => dots.push(`<i class="d s" style="background:${s.color}" title="${esc(s.name)}"></i>`));   // un punto por horario, con su color
+      sched.forEach(x => chips.push({ c: 's', style: `--c:${x.s.color}`, txt: (x.item.start ? fmtT(x.item.start) + ' ' : '') + x.item.title }));
     }
 
     const match = dots.length > 0;
@@ -55,6 +62,17 @@ function renderCalendar() {
   $('#calDay').innerHTML = detailHtml(ui.active);
 }
 
+/** Actividades del día agrupadas por horario: encabezado con el color, el nombre y el tipo; debajo, sus actividades. */
+function agendaGroups(list, k) {
+  if (!list.length) return '';
+  const groups = [];
+  list.forEach(x => { let g = groups.find(g => g.s === x.s); if (!g) groups.push(g = { s: x.s, items: [] }); g.items.push(x.item); });
+  return `<div class="agenda-groups">${groups.map(g => `<div class="ag-group" style="--c:${g.s.color}">
+    <div class="ag-head"><i class="dot"></i><b>${esc(g.s.name)}</b><span class="tag">${SCHED_TYPES[g.s.type]}</span><span class="muted small">${plural(g.items.length, 'actividad', 'actividades')}</span></div>
+    ${g.items.slice().sort(byStart).map(it => `<div class="s-line"><span class="tm">${timeLabel(it)}</span><span>${esc(it.title)}<div class="tags">${linkTags(g.s.id, it.id, k)}</div></span></div>`).join('')}
+  </div>`).join('')}</div>`;
+}
+
 /* Detalle del día elegido (debajo del calendario): mismas secciones, nombres y orden que la vista Hoy */
 function detailHtml(k) {
   const info = Cal.dayInfo(k, ''), rel = D.rel(k);
@@ -72,8 +90,6 @@ function detailHtml(k) {
     : '<p class="empty-note">No hay notas este día.</p>') +
     `<button class="btn btn-ghost" style="margin-top:8px" data-action="open-note" data-key="${esc(k)}">+ Nueva nota</button></section>`;
 
-  h += '<section><h3>Agenda</h3>' + (info.sched.length
-    ? `<div class="mini-list">${info.sched.map(x => `<div class="s-line" style="--c:${x.s.color}"><span class="tm">${timeLabel(x.item)}</span><span>${esc(x.item.title)} <span class="muted small">· ${esc(x.s.name)}</span><div class="tags">${linkTags(x.s.id, x.item.id, k)}</div></span></div>`).join('')}</div>`
-    : '') + skippedHtml(k) + (info.sched.length || skippedHtml(k) ? '' : '<p class="empty-note">Sin actividades programadas.</p>') + '</section>';
+  h += '<section><h3>Agenda</h3>' + agendaGroups(info.sched, k) + skippedHtml(k) + (info.sched.length || skippedHtml(k) ? '' : '<p class="empty-note">Sin actividades programadas.</p>') + '</section>';
   return h;
 }

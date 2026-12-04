@@ -29,6 +29,8 @@
   .cal-cell, .cal-cell.static { min-height: 58px; padding: 4px; align-items: center; }
   .cell-chips, .cell-acts { display: none; }
   .cal-cell .num { width: 22px; height: 22px; font-size: .72rem; }
+  .cal-cell .dots { gap: 2px 3px; }
+  .cal-cell .d { width: 6px; height: 6px; }
   .row3, .row3b { grid-template-columns: 1fr 1fr; }
   .row3 label:last-child { grid-column: 1 / -1; }
   /* Avisos arriba: abajo tapaban los botones de Guardar y los campos cuando sale el teclado */
